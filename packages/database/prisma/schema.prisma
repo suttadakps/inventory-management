@@ -30,6 +30,7 @@ model User {
   inspectedTasks    Task[]           @relation("TaskInspector")
   siteLogCreated    SiteLogEntry[]   @relation("SiteLogAuthor")
   siteLogAnswered   SiteLogEntry[]   @relation("SiteLogResponder")
+  siteLogFiles      SiteLogAttachment[] @relation("SiteLogAttachmentUploader")
 
   @@map("profiles")
 }
@@ -1143,10 +1144,32 @@ model SiteLogEntry {
   milestone    Task?         @relation(fields: [milestoneId], references: [id])
   createdBy    User?         @relation("SiteLogAuthor", fields: [createdById], references: [id])
   respondedBy  User?         @relation("SiteLogResponder", fields: [respondedById], references: [id])
+  attachments  SiteLogAttachment[]
 
   @@index([projectId, kind])
   @@index([milestoneId])
   @@map("site_log_entries")
+}
+
+/// Drawings, spec sheets and photos hung off a site-log entry — the things
+/// an approval is actually granted against.
+model SiteLogAttachment {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entryId      String       @map("entry_id") @db.Uuid
+  fileUrl      String       @map("file_url")
+  fileName     String       @map("file_name")
+  contentType  String?      @map("content_type")
+  sizeBytes    Int?         @map("size_bytes")
+  uploadedById String?      @map("uploaded_by") @db.Uuid
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime?    @map("deleted_at") @db.Timestamptz(6)
+
+  entry        SiteLogEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  uploadedBy   User?        @relation("SiteLogAttachmentUploader", fields: [uploadedById], references: [id])
+
+  @@index([entryId])
+  @@map("site_log_attachments")
 }
 
 enum InspectionStatus {

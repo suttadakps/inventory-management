@@ -400,6 +400,17 @@ export type SiteLogStatus =
   | "rejected"
   | "cancelled";
 
+export type SiteLogFile = {
+  id: string;
+  url: string;
+  name: string;
+  contentType: string | null;
+  sizeBytes: number | null;
+  /** True for the types a browser will render inline rather than download. */
+  isImage: boolean;
+  uploadedById: string | null;
+};
+
 export type SiteLogItem = {
   id: string;
   kind: SiteLogKind;
@@ -426,6 +437,7 @@ export type SiteLogItem = {
   orderedAt: string | null;
   etaAt: string | null;
   arrivedAt: string | null;
+  files: SiteLogFile[];
   createdAt: string;
 };
 
@@ -467,6 +479,18 @@ export async function listSiteLog(
       etaAt: true,
       arrivedAt: true,
       createdAt: true,
+      attachments: {
+        where: { deletedAt: null },
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          fileUrl: true,
+          fileName: true,
+          contentType: true,
+          sizeBytes: true,
+          uploadedById: true,
+        },
+      },
     },
   });
 
@@ -494,6 +518,15 @@ export async function listSiteLog(
     orderedAt: d(r.orderedAt),
     etaAt: d(r.etaAt),
     arrivedAt: d(r.arrivedAt),
+    files: r.attachments.map((f) => ({
+      id: f.id,
+      url: f.fileUrl,
+      name: f.fileName,
+      contentType: f.contentType,
+      sizeBytes: f.sizeBytes,
+      isImage: (f.contentType ?? "").startsWith("image/"),
+      uploadedById: f.uploadedById,
+    })),
     createdAt: r.createdAt.toISOString(),
   }));
 }
@@ -595,6 +628,62 @@ export async function deleteSiteLogEntry(entryId: string): Promise<string> {
     select: { projectId: true },
   });
   return r.projectId;
+}
+
+// ---- Site log attachments ---------------------------------------------------
+
+/**
+ * Files hang off the entry, not the project, so an approval carries the exact
+ * drawing it was given against. They share the site-photos bucket under their
+ * own prefix rather than needing a second public bucket to administer.
+ */
+export async function addSiteLogFile(
+  projectId: string,
+  entryId: string,
+  file: { buffer: Buffer; contentType: string; name: string },
+  actorId: string
+): Promise<void> {
+  const dot = file.name.lastIndexOf(".");
+  const ext = dot > 0 ? file.name.slice(dot + 1).toLowerCase() : "bin";
+  const storagePath = `${projectId}/files/${crypto.randomUUID()}.${ext}`;
+
+  const supabase = createSupabaseServiceRoleClient();
+  const { error } = await supabase.storage
+    .from(BUCKET)
+    .upload(storagePath, file.buffer, { contentType: file.contentType });
+  if (error) throw error;
+
+  const { data } = supabase.storage.from(BUCKET).getPublicUrl(storagePath);
+
+  await prisma.siteLogAttachment.create({
+    data: {
+      entryId,
+      fileUrl: data.publicUrl,
+      fileName: file.name,
+      contentType: file.contentType,
+      sizeBytes: file.buffer.length,
+      uploadedById: actorId,
+    },
+  });
+}
+
+/** The entry's project, plus who uploaded it, so the caller can authorize. */
+export async function siteLogFileOwner(
+  fileId: string
+): Promise<{ projectId: string; uploadedById: string | null } | null> {
+  const f = await prisma.siteLogAttachment.findUnique({
+    where: { id: fileId },
+    select: { uploadedById: true, entry: { select: { projectId: true } } },
+  });
+  if (!f) return null;
+  return { projectId: f.entry.projectId, uploadedById: f.uploadedById };
+}
+
+export async function deleteSiteLogFile(fileId: string): Promise<void> {
+  await prisma.siteLogAttachment.update({
+    where: { id: fileId },
+    data: { deletedAt: new Date() },
+  });
 }
 
 /** Confirms an entry belongs to the project the caller was authorized for. */

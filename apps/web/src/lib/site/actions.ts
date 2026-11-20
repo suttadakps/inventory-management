@@ -358,6 +358,80 @@ export async function setSiteLogStatusAction(
   return { ok: true };
 }
 
+// ---- Site log attachments ---------------------------------------------------
+
+/** The same ~4.5MB serverless body ceiling the photo upload runs into. */
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
+
+const FILE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+];
+
+/**
+ * Attaching is gated like answering rather than like editing: the drawing a
+ * client is approving against is often the client's own file.
+ */
+export async function uploadSiteLogFileAction(
+  formData: FormData
+): Promise<SiteResult> {
+  const entryId = String(formData.get("entryId") ?? "");
+  const user = await requireUser();
+  const projectId = await repo.siteLogEntryProject(entryId);
+  if (!projectId) return { ok: false, error: "ไม่พบรายการนี้" };
+  if (!(await repo.canAccessProject(user, projectId)))
+    return { ok: false, error: "ไม่พบโปรเจคนี้" };
+  if (!canUpdateSite(user.role) && !canAnswerApproval(user.role))
+    return { ok: false, error: "ไม่มีสิทธิ์แนบไฟล์" };
+
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0)
+    return { ok: false, error: "กรุณาเลือกไฟล์" };
+  if (!FILE_TYPES.includes(file.type))
+    return { ok: false, error: "รองรับไฟล์รูป, PDF, Word และ Excel" };
+  if (file.size > MAX_FILE_BYTES)
+    return { ok: false, error: "ไฟล์ใหญ่เกิน 4MB" };
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  try {
+    await repo.addSiteLogFile(
+      projectId,
+      entryId,
+      { buffer, contentType: file.type, name: file.name },
+      user.id
+    );
+  } catch {
+    return { ok: false, error: "แนบไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง" };
+  }
+
+  revalidatePath(`/site/${projectId}`);
+  return { ok: true };
+}
+
+export async function deleteSiteLogFileAction(
+  fileId: string
+): Promise<SiteResult> {
+  const user = await requireUser();
+  const owner = await repo.siteLogFileOwner(fileId);
+  if (!owner) return { ok: false, error: "ไม่พบไฟล์นี้" };
+  if (!(await repo.canAccessProject(user, owner.projectId)))
+    return { ok: false, error: "ไม่พบโปรเจคนี้" };
+  // Site editors tidy up anything; everyone else only their own upload.
+  if (!canUpdateSite(user.role) && owner.uploadedById !== user.id)
+    return { ok: false, error: "ลบได้เฉพาะไฟล์ที่ตัวเองแนบ" };
+
+  await repo.deleteSiteLogFile(fileId);
+  revalidatePath(`/site/${owner.projectId}`);
+  return { ok: true };
+}
+
 export async function deleteSiteLogAction(
   entryId: string
 ): Promise<SiteResult> {

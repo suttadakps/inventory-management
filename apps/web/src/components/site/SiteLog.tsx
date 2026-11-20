@@ -17,6 +17,7 @@ import type {
 } from "@/lib/site/repository";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 import { SignaturePad } from "@/components/site/SignaturePad";
+import { SiteLogFiles } from "@/components/site/SiteLogFiles";
 
 /**
  * The six lists a site update has to carry besides the milestones. They share
@@ -159,6 +160,7 @@ export function SiteLog({
   canAnswer,
   canSeeCost,
   myName,
+  myId,
 }: {
   projectId: string;
   log: SiteLogItem[];
@@ -168,6 +170,8 @@ export function SiteLog({
   canSeeCost: boolean;
   /** Prefilled as the name credited with an approval. */
   myName: string;
+  /** Decides which attachments the viewer may remove. */
+  myId: string;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -344,6 +348,14 @@ export function SiteLog({
                       )}
                       {e.refDoc && <span>อ้างอิง: {e.refDoc}</span>}
                     </div>
+
+                    <SiteLogFiles
+                      entryId={e.id}
+                      files={e.files}
+                      canAttach={canEdit || canAnswer}
+                      canDeleteAny={canEdit}
+                      myId={myId}
+                    />
 
                     {(e.responseNote ||
                       e.approverName ||

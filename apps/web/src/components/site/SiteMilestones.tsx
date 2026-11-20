@@ -15,6 +15,7 @@ import {
 import type { SiteLogItem, SiteMilestone } from "@/lib/site/repository";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 import { SignaturePad } from "@/components/site/SignaturePad";
+import { SiteLogFiles } from "@/components/site/SiteLogFiles";
 
 const STATUS: Record<string, { label: string; tone: StatusTone }> = {
   todo: { label: "ยังไม่เริ่ม", tone: "gray" },
@@ -101,6 +102,7 @@ export function SiteMilestones({
   canEdit,
   canAnswer,
   myName,
+  myId,
 }: {
   projectId: string;
   milestones: SiteMilestone[];
@@ -110,6 +112,8 @@ export function SiteMilestones({
   canAnswer: boolean;
   /** Prefilled as the approver so the common case is a single tap. */
   myName: string;
+  /** Decides which attachments the viewer may remove. */
+  myId: string;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -428,6 +432,14 @@ export function SiteMilestones({
                                   <span>ภายใน {fmt(a.dueDate)}</span>
                                 )}
                               </div>
+
+                              <SiteLogFiles
+                                entryId={a.id}
+                                files={a.files}
+                                canAttach={canEdit || canAnswer}
+                                canDeleteAny={canEdit}
+                                myId={myId}
+                              />
 
                               {decided(a.status) && (
                                 <div className="mt-1.5 rounded-md bg-[#faf8f3] px-2.5 py-2">
