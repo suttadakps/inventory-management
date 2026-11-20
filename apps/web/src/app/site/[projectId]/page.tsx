@@ -35,6 +35,7 @@ export default async function SiteProjectPage({
 
   const canEdit = canUpdateSite(user.role);
   const canAnswer = canAnswerApproval(user.role);
+  const myName = user.fullName ?? user.email;
   const st = STATUS_TH[project.status as ProjectStatus] ?? {
     label: project.status,
     tone: "gray" as StatusTone,
@@ -114,7 +115,10 @@ export default async function SiteProjectPage({
         <SiteMilestones
           projectId={project.id}
           milestones={project.milestones}
+          log={project.log}
           canEdit={canEdit}
+          canAnswer={canAnswer}
+          myName={myName}
         />
       </ContentCard>
 
@@ -129,6 +133,7 @@ export default async function SiteProjectPage({
           canEdit={canEdit}
           canAnswer={canAnswer}
           canSeeCost={canSeeCost}
+          myName={myName}
         />
       </ContentCard>
 

@@ -411,6 +411,8 @@ export type SiteLogItem = {
   milestoneId: string | null;
   milestoneName: string | null;
   responseNote: string | null;
+  /** Typed in when answering; falls back to the account that answered. */
+  approverName: string | null;
   respondedByName: string | null;
   respondedAt: string | null;
   daysImpact: number | null;
@@ -450,6 +452,7 @@ export async function listSiteLog(
       milestoneId: true,
       milestone: { select: { name: true } },
       responseNote: true,
+      approverName: true,
       respondedAt: true,
       respondedBy: { select: { fullName: true, email: true } },
       daysImpact: true,
@@ -475,6 +478,7 @@ export async function listSiteLog(
     milestoneId: r.milestoneId,
     milestoneName: r.milestone?.name ?? null,
     responseNote: r.responseNote,
+    approverName: r.approverName,
     respondedByName:
       r.respondedBy?.fullName ?? r.respondedBy?.email ?? null,
     respondedAt: r.respondedAt ? r.respondedAt.toISOString() : null,
@@ -538,6 +542,7 @@ export async function setSiteLogStatus(
   entryId: string,
   status: SiteLogStatus,
   note: string | null,
+  approverName: string | null,
   actorId: string
 ): Promise<string> {
   const decided = status === "resolved" || status === "rejected";
@@ -546,6 +551,9 @@ export async function setSiteLogStatus(
     data: {
       status,
       responseNote: note,
+      // Reopening an item drops the old sign-off rather than leaving a name
+      // attached to a decision that no longer stands.
+      approverName: decided ? approverName : null,
       respondedById: decided ? actorId : null,
       respondedAt: decided ? new Date() : null,
     },

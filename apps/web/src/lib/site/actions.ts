@@ -243,6 +243,48 @@ export async function addSiteLogAction(
 }
 
 /**
+ * The short form used from inside a milestone: raising something for approval
+ * there is a two-field job, and the full site-log form would be in the way of
+ * someone doing it one-handed on site.
+ */
+export async function addMilestoneApprovalAction(
+  projectId: string,
+  milestoneId: string,
+  title: string,
+  ownerName: string,
+  dueDate: string
+): Promise<SiteResult> {
+  const auth = await authorize(projectId);
+  if (!auth.ok) return auth;
+
+  const trimmed = title.trim();
+  if (!trimmed) return { ok: false, error: "กรุณากรอกหัวข้อที่ขออนุมัติ" };
+
+  await repo.addSiteLogEntry(
+    projectId,
+    {
+      kind: "approval",
+      title: trimmed,
+      detail: null,
+      ownerName: ownerName.trim() || null,
+      dueDate: dueDate || null,
+      milestoneId,
+      daysImpact: null,
+      costImpact: null,
+      refDoc: null,
+      revision: null,
+      approvedAt: null,
+      orderedAt: null,
+      etaAt: null,
+      arrivedAt: null,
+    },
+    auth.user.id
+  );
+  revalidatePath(`/site/${projectId}`);
+  return { ok: true };
+}
+
+/**
  * Status changes split two ways: anyone who may edit the site can move any
  * entry, and a client may additionally answer an item that is waiting on
  * them — which is the only write a client role has anywhere in the app.
@@ -250,7 +292,8 @@ export async function addSiteLogAction(
 export async function setSiteLogStatusAction(
   entryId: string,
   status: repo.SiteLogStatus,
-  note: string
+  note: string,
+  approverName = ""
 ): Promise<SiteResult> {
   const user = await requireUser();
   const projectId = await repo.siteLogEntryProject(entryId);
@@ -261,7 +304,18 @@ export async function setSiteLogStatusAction(
   if (!canUpdateSite(user.role) && !canAnswerApproval(user.role))
     return { ok: false, error: "ไม่มีสิทธิ์แก้ไข" };
 
-  await repo.setSiteLogStatus(entryId, status, note.trim() || null, user.id);
+  // Left blank, the sign-off is credited to whoever pressed the button; the
+  // account that did it is stored alongside either way.
+  const named =
+    approverName.trim() || user.fullName?.trim() || user.email;
+
+  await repo.setSiteLogStatus(
+    entryId,
+    status,
+    note.trim() || null,
+    named,
+    user.id
+  );
   revalidatePath(`/site/${projectId}`);
   return { ok: true };
 }

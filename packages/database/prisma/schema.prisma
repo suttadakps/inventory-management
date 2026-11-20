@@ -1115,6 +1115,10 @@ model SiteLogEntry {
   responseNote String?       @map("response_note")
   respondedById String?      @map("responded_by") @db.Uuid
   respondedAt  DateTime?     @map("responded_at") @db.Timestamptz(6)
+  /// Who signed it off, by name. Defaults to the account that pressed the
+  /// button but stays editable: an approval is often given by the owner or a
+  /// consultant on the phone and merely recorded by whoever is holding it.
+  approverName String?       @map("approver_name")
   /// Variation impact. daysImpact is shown in the portal; costImpact never
   /// is — it renders only for roles that pass canSeeMoney.
   daysImpact   Int?          @map("days_impact")

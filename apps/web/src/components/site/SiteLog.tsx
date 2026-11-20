@@ -151,6 +151,7 @@ export function SiteLog({
   canEdit,
   canAnswer,
   canSeeCost,
+  myName,
 }: {
   projectId: string;
   log: SiteLogItem[];
@@ -158,6 +159,8 @@ export function SiteLog({
   canEdit: boolean;
   canAnswer: boolean;
   canSeeCost: boolean;
+  /** Prefilled as the name credited with an approval. */
+  myName: string;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -166,6 +169,7 @@ export function SiteLog({
   const [form, setForm] = useState<SiteLogFormInput>(EMPTY);
   const [answering, setAnswering] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [approver, setApprover] = useState(myName);
   const [error, setError] = useState<string | null>(null);
 
   const spec = KINDS.find((k) => k.key === active)!;
@@ -203,10 +207,11 @@ export function SiteLog({
 
   const answer = (id: string, status: SiteLogStatus) =>
     startTransition(async () => {
-      const res = await setSiteLogStatusAction(id, status, note);
+      const res = await setSiteLogStatusAction(id, status, note, approver);
       if (res.ok) {
         setAnswering(null);
         setNote("");
+        setApprover(myName);
         router.refresh();
       } else setError(res.error);
     });
@@ -320,12 +325,20 @@ export function SiteLog({
                       {e.refDoc && <span>อ้างอิง: {e.refDoc}</span>}
                     </div>
 
-                    {e.responseNote && (
+                    {(e.responseNote ||
+                      e.approverName ||
+                      e.respondedByName) && (
                       <p className="mt-1 rounded-md bg-[#faf8f3] px-2 py-1 text-caption text-text-secondary">
                         {e.responseNote}
-                        {e.respondedByName && (
+                        {(e.approverName ?? e.respondedByName) && (
                           <span className="block text-text-primary">
-                            — {e.respondedByName}
+                            — {e.approverName ?? e.respondedByName}
+                            {e.respondedAt && (
+                              <span className="text-text-secondary">
+                                {" "}
+                                · {fmt(e.respondedAt)}
+                              </span>
+                            )}
                           </span>
                         )}
                       </p>
@@ -351,6 +364,12 @@ export function SiteLog({
                     <div className="mt-2">
                       {answering === e.id ? (
                         <div className="space-y-2">
+                          <input
+                            value={approver}
+                            onChange={(ev) => setApprover(ev.target.value)}
+                            placeholder="ชื่อผู้อนุมัติ / ผู้ตอบ"
+                            className={inputCls}
+                          />
                           <input
                             value={note}
                             onChange={(ev) => setNote(ev.target.value)}
@@ -390,6 +409,7 @@ export function SiteLog({
                               onClick={() => {
                                 setAnswering(null);
                                 setNote("");
+                                setApprover(myName);
                               }}
                               className="inline-flex h-9 items-center px-2 text-body-sm text-text-secondary"
                             >
@@ -403,6 +423,7 @@ export function SiteLog({
                           onClick={() => {
                             setAnswering(e.id);
                             setNote("");
+                            setApprover(myName);
                           }}
                           className="text-body-sm font-medium text-primary-700 hover:underline"
                         >
