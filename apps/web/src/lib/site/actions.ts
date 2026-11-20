@@ -289,11 +289,29 @@ export async function addMilestoneApprovalAction(
  * entry, and a client may additionally answer an item that is waiting on
  * them — which is the only write a client role has anywhere in the app.
  */
+export type SiteLogAnswer = {
+  note: string;
+  approverName: string;
+  /** yyyy-mm-dd as written on the approval; today when left blank. */
+  decidedOn: string;
+  /** A `data:image/png;base64,…` signature from the pad, or "". */
+  signature: string;
+};
+
+const EMPTY_ANSWER: SiteLogAnswer = {
+  note: "",
+  approverName: "",
+  decidedOn: "",
+  signature: "",
+};
+
+/** A trimmed signature PNG is a few KB; this only stops an abusive payload. */
+const MAX_SIGNATURE_BYTES = 512 * 1024;
+
 export async function setSiteLogStatusAction(
   entryId: string,
   status: repo.SiteLogStatus,
-  note: string,
-  approverName = ""
+  answer: SiteLogAnswer = EMPTY_ANSWER
 ): Promise<SiteResult> {
   const user = await requireUser();
   const projectId = await repo.siteLogEntryProject(entryId);
@@ -307,13 +325,33 @@ export async function setSiteLogStatusAction(
   // Left blank, the sign-off is credited to whoever pressed the button; the
   // account that did it is stored alongside either way.
   const named =
-    approverName.trim() || user.fullName?.trim() || user.email;
+    answer.approverName.trim() || user.fullName?.trim() || user.email;
+
+  const day = answer.decidedOn ? new Date(`${answer.decidedOn}T00:00:00`) : null;
+  const decidedOn = day && !Number.isNaN(day.getTime()) ? day : null;
+
+  let signatureUrl: string | null = null;
+  if (answer.signature.startsWith("data:image/png;base64,")) {
+    const png = Buffer.from(answer.signature.split(",", 2)[1] ?? "", "base64");
+    if (png.length === 0) return { ok: false, error: "ลายเซ็นไม่ถูกต้อง" };
+    if (png.length > MAX_SIGNATURE_BYTES)
+      return { ok: false, error: "ลายเซ็นใหญ่เกินไป" };
+    try {
+      signatureUrl = await repo.uploadSignature(projectId, png);
+    } catch {
+      return { ok: false, error: "บันทึกลายเซ็นไม่สำเร็จ ลองใหม่อีกครั้ง" };
+    }
+  }
 
   await repo.setSiteLogStatus(
     entryId,
     status,
-    note.trim() || null,
-    named,
+    {
+      note: answer.note.trim() || null,
+      approverName: named,
+      decidedOn,
+      signatureUrl,
+    },
     user.id
   );
   revalidatePath(`/site/${projectId}`);

@@ -14,6 +14,7 @@ import {
 } from "@/lib/site/actions";
 import type { SiteLogItem, SiteMilestone } from "@/lib/site/repository";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
+import { SignaturePad } from "@/components/site/SignaturePad";
 
 const STATUS: Record<string, { label: string; tone: StatusTone }> = {
   todo: { label: "ยังไม่เริ่ม", tone: "gray" },
@@ -87,6 +88,12 @@ const APPROVAL_LABEL: Record<string, { label: string; tone: StatusTone }> = {
 
 const decided = (s: string) => s === "resolved" || s === "rejected";
 
+const todayStr = () => {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+
 export function SiteMilestones({
   projectId,
   milestones,
@@ -124,6 +131,8 @@ export function SiteMilestones({
   // Approval sub-state: which item is being answered, and the draft fields.
   const [answering, setAnswering] = useState<string | null>(null);
   const [approver, setApprover] = useState(myName);
+  const [signedOn, setSignedOn] = useState(todayStr());
+  const [signature, setSignature] = useState("");
   const [note, setNote] = useState("");
   const [askFor, setAskFor] = useState<string | null>(null);
   const [ask, setAsk] = useState({ title: "", ownerName: "", dueDate: "" });
@@ -206,13 +215,24 @@ export function SiteMilestones({
     });
   };
 
+  const resetAnswer = () => {
+    setAnswering(null);
+    setNote("");
+    setApprover(myName);
+    setSignedOn(todayStr());
+    setSignature("");
+  };
+
   const answer = (id: string, status: "resolved" | "rejected") =>
     startTransition(async () => {
-      const res = await setSiteLogStatusAction(id, status, note, approver);
+      const res = await setSiteLogStatusAction(id, status, {
+        note,
+        approverName: approver,
+        decidedOn: signedOn,
+        signature,
+      });
       if (res.ok) {
-        setAnswering(null);
-        setNote("");
-        setApprover(myName);
+        resetAnswer();
         router.refresh();
       } else setError(res.error);
     });
@@ -410,40 +430,70 @@ export function SiteMilestones({
                               </div>
 
                               {decided(a.status) && (
-                                <p className="mt-1 text-caption text-text-primary">
-                                  {a.status === "resolved"
-                                    ? "อนุมัติโดย"
-                                    : "ไม่อนุมัติโดย"}{" "}
-                                  <span className="font-semibold">
-                                    {a.approverName ??
-                                      a.respondedByName ??
-                                      "—"}
-                                  </span>
-                                  {a.respondedAt && (
-                                    <span className="text-text-secondary">
-                                      {" "}
-                                      · {fmt(a.respondedAt)}
-                                    </span>
+                                <div className="mt-1.5 rounded-md bg-[#faf8f3] px-2.5 py-2">
+                                  {a.signatureUrl && (
+                                    /* Supabase Storage URLs vary per upload,
+                                       so there is no remote pattern to set. */
+                                    /* eslint-disable-next-line @next/next/no-img-element */
+                                    <img
+                                      src={a.signatureUrl}
+                                      alt={`ลายเซ็น ${a.approverName ?? ""}`}
+                                      className="mb-1 h-14 w-auto max-w-full object-contain"
+                                    />
                                   )}
+                                  <p className="text-caption text-text-primary">
+                                    {a.status === "resolved"
+                                      ? "อนุมัติโดย"
+                                      : "ไม่อนุมัติโดย"}{" "}
+                                    <span className="font-semibold">
+                                      {a.approverName ??
+                                        a.respondedByName ??
+                                        "—"}
+                                    </span>
+                                    {a.respondedAt && (
+                                      <span className="text-text-secondary">
+                                        {" "}
+                                        · {fmt(a.respondedAt)}
+                                      </span>
+                                    )}
+                                  </p>
                                   {a.responseNote && (
-                                    <span className="block text-text-secondary">
+                                    <p className="text-caption text-text-secondary">
                                       “{a.responseNote}”
-                                    </span>
+                                    </p>
                                   )}
-                                </p>
+                                </div>
                               )}
 
                               {(canEdit || canAnswer) &&
                                 !decided(a.status) &&
                                 (answering === a.id ? (
                                   <div className="mt-2 space-y-2">
-                                    <input
-                                      value={approver}
-                                      onChange={(e) =>
-                                        setApprover(e.target.value)
-                                      }
-                                      placeholder="ชื่อผู้อนุมัติ"
-                                      className={field}
+                                    <label className="block text-caption text-text-secondary">
+                                      ชื่อผู้อนุมัติ
+                                      <input
+                                        value={approver}
+                                        onChange={(e) =>
+                                          setApprover(e.target.value)
+                                        }
+                                        placeholder="ชื่อ-นามสกุล"
+                                        className={`mt-0.5 ${field}`}
+                                      />
+                                    </label>
+                                    <label className="block text-caption text-text-secondary">
+                                      วันที่อนุมัติ
+                                      <input
+                                        type="date"
+                                        value={signedOn}
+                                        onChange={(e) =>
+                                          setSignedOn(e.target.value)
+                                        }
+                                        className={`mt-0.5 ${field}`}
+                                      />
+                                    </label>
+                                    <SignaturePad
+                                      value={signature}
+                                      onChange={setSignature}
                                     />
                                     <input
                                       value={note}
@@ -468,11 +518,7 @@ export function SiteMilestones({
                                       </button>
                                       <button
                                         type="button"
-                                        onClick={() => {
-                                          setAnswering(null);
-                                          setNote("");
-                                          setApprover(myName);
-                                        }}
+                                        onClick={resetAnswer}
                                         className="inline-flex h-11 items-center px-3 text-body-sm text-text-secondary sm:h-10"
                                       >
                                         ยกเลิก
@@ -485,6 +531,8 @@ export function SiteMilestones({
                                     onClick={() => {
                                       setAnswering(a.id);
                                       setApprover(myName);
+                                      setSignedOn(todayStr());
+                                      setSignature("");
                                       setNote("");
                                     }}
                                     className="mt-2 inline-flex h-10 w-full items-center justify-center rounded-lg bg-primary-700 px-4 text-body-sm font-semibold text-white active:bg-primary-600 sm:w-auto"

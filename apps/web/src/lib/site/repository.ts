@@ -413,6 +413,8 @@ export type SiteLogItem = {
   responseNote: string | null;
   /** Typed in when answering; falls back to the account that answered. */
   approverName: string | null;
+  /** Drawn signature, when one was captured. */
+  signatureUrl: string | null;
   respondedByName: string | null;
   respondedAt: string | null;
   daysImpact: number | null;
@@ -453,6 +455,7 @@ export async function listSiteLog(
       milestone: { select: { name: true } },
       responseNote: true,
       approverName: true,
+      signatureUrl: true,
       respondedAt: true,
       respondedBy: { select: { fullName: true, email: true } },
       daysImpact: true,
@@ -479,6 +482,7 @@ export async function listSiteLog(
     milestoneName: r.milestone?.name ?? null,
     responseNote: r.responseNote,
     approverName: r.approverName,
+    signatureUrl: r.signatureUrl,
     respondedByName:
       r.respondedBy?.fullName ?? r.respondedBy?.email ?? null,
     respondedAt: r.respondedAt ? r.respondedAt.toISOString() : null,
@@ -538,11 +542,32 @@ export async function addSiteLogEntry(
   });
 }
 
+/** Stores a drawn signature next to the project's photos; returns its URL. */
+export async function uploadSignature(
+  projectId: string,
+  png: Buffer
+): Promise<string> {
+  const storagePath = `${projectId}/signatures/${crypto.randomUUID()}.png`;
+  const supabase = createSupabaseServiceRoleClient();
+  const { error } = await supabase.storage
+    .from(BUCKET)
+    .upload(storagePath, png, { contentType: "image/png" });
+  if (error) throw error;
+  return supabase.storage.from(BUCKET).getPublicUrl(storagePath).data.publicUrl;
+}
+
+export type SiteLogDecision = {
+  note: string | null;
+  approverName: string | null;
+  /** The date written on the approval, which may not be today. */
+  decidedOn: Date | null;
+  signatureUrl: string | null;
+};
+
 export async function setSiteLogStatus(
   entryId: string,
   status: SiteLogStatus,
-  note: string | null,
-  approverName: string | null,
+  decision: SiteLogDecision,
   actorId: string
 ): Promise<string> {
   const decided = status === "resolved" || status === "rejected";
@@ -550,12 +575,13 @@ export async function setSiteLogStatus(
     where: { id: entryId },
     data: {
       status,
-      responseNote: note,
-      // Reopening an item drops the old sign-off rather than leaving a name
-      // attached to a decision that no longer stands.
-      approverName: decided ? approverName : null,
+      responseNote: decision.note,
+      // Reopening an item drops the old sign-off rather than leaving a name,
+      // a date or a signature attached to a decision that no longer stands.
+      approverName: decided ? decision.approverName : null,
+      signatureUrl: decided ? decision.signatureUrl : null,
       respondedById: decided ? actorId : null,
-      respondedAt: decided ? new Date() : null,
+      respondedAt: decided ? (decision.decidedOn ?? new Date()) : null,
     },
     select: { projectId: true },
   });

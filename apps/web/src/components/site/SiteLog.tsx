@@ -16,6 +16,7 @@ import type {
   SiteMilestone,
 } from "@/lib/site/repository";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
+import { SignaturePad } from "@/components/site/SignaturePad";
 
 /**
  * The six lists a site update has to carry besides the milestones. They share
@@ -120,6 +121,12 @@ const fmt = (s: string | null) => (s ? dateFmt.format(new Date(s)) : null);
 const inputCls =
   "h-10 w-full rounded-md border border-[#e2ddd0] bg-white px-3 text-body-sm text-text-primary focus:border-primary-600 focus:outline-none";
 
+const todayStr = () => {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+
 const EMPTY: SiteLogFormInput = {
   kind: "issue",
   title: "",
@@ -170,6 +177,8 @@ export function SiteLog({
   const [answering, setAnswering] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [approver, setApprover] = useState(myName);
+  const [signedOn, setSignedOn] = useState(todayStr());
+  const [signature, setSignature] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const spec = KINDS.find((k) => k.key === active)!;
@@ -205,13 +214,24 @@ export function SiteLog({
     });
   };
 
+  const resetAnswer = () => {
+    setAnswering(null);
+    setNote("");
+    setApprover(myName);
+    setSignedOn(todayStr());
+    setSignature("");
+  };
+
   const answer = (id: string, status: SiteLogStatus) =>
     startTransition(async () => {
-      const res = await setSiteLogStatusAction(id, status, note, approver);
+      const res = await setSiteLogStatusAction(id, status, {
+        note,
+        approverName: approver,
+        decidedOn: signedOn,
+        signature,
+      });
       if (res.ok) {
-        setAnswering(null);
-        setNote("");
-        setApprover(myName);
+        resetAnswer();
         router.refresh();
       } else setError(res.error);
     });
@@ -327,8 +347,17 @@ export function SiteLog({
 
                     {(e.responseNote ||
                       e.approverName ||
-                      e.respondedByName) && (
-                      <p className="mt-1 rounded-md bg-[#faf8f3] px-2 py-1 text-caption text-text-secondary">
+                      e.respondedByName ||
+                      e.signatureUrl) && (
+                      <div className="mt-1 rounded-md bg-[#faf8f3] px-2 py-1.5 text-caption text-text-secondary">
+                        {e.signatureUrl && (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={e.signatureUrl}
+                            alt={`ลายเซ็น ${e.approverName ?? ""}`}
+                            className="mb-1 h-14 w-auto max-w-full object-contain"
+                          />
+                        )}
                         {e.responseNote}
                         {(e.approverName ?? e.respondedByName) && (
                           <span className="block text-text-primary">
@@ -341,7 +370,7 @@ export function SiteLog({
                             )}
                           </span>
                         )}
-                      </p>
+                      </div>
                     )}
                   </div>
 
@@ -364,11 +393,29 @@ export function SiteLog({
                     <div className="mt-2">
                       {answering === e.id ? (
                         <div className="space-y-2">
-                          <input
-                            value={approver}
-                            onChange={(ev) => setApprover(ev.target.value)}
-                            placeholder="ชื่อผู้อนุมัติ / ผู้ตอบ"
-                            className={inputCls}
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <label className="block text-caption text-text-secondary">
+                              ชื่อผู้อนุมัติ / ผู้ตอบ
+                              <input
+                                value={approver}
+                                onChange={(ev) => setApprover(ev.target.value)}
+                                placeholder="ชื่อ-นามสกุล"
+                                className={`mt-0.5 ${inputCls}`}
+                              />
+                            </label>
+                            <label className="block text-caption text-text-secondary">
+                              วันที่
+                              <input
+                                type="date"
+                                value={signedOn}
+                                onChange={(ev) => setSignedOn(ev.target.value)}
+                                className={`mt-0.5 ${inputCls}`}
+                              />
+                            </label>
+                          </div>
+                          <SignaturePad
+                            value={signature}
+                            onChange={setSignature}
                           />
                           <input
                             value={note}
@@ -406,11 +453,7 @@ export function SiteLog({
                             )}
                             <button
                               type="button"
-                              onClick={() => {
-                                setAnswering(null);
-                                setNote("");
-                                setApprover(myName);
-                              }}
+                              onClick={resetAnswer}
                               className="inline-flex h-9 items-center px-2 text-body-sm text-text-secondary"
                             >
                               ยกเลิก
@@ -424,6 +467,8 @@ export function SiteLog({
                             setAnswering(e.id);
                             setNote("");
                             setApprover(myName);
+                            setSignedOn(todayStr());
+                            setSignature("");
                           }}
                           className="text-body-sm font-medium text-primary-700 hover:underline"
                         >
