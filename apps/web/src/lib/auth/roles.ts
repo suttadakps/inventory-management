@@ -64,3 +64,13 @@ export function isRole(value: unknown): value is Role {
 export function roleLabel(role: Role): string {
   return ROLE_LABELS[role];
 }
+
+/** What the shells show the user; the app's own chrome is Thai throughout. */
+export const ROLE_TH: Record<Role, string> = {
+  owner: "เจ้าของบริษัท",
+  admin: "ผู้ดูแลระบบ",
+  ae: "AE / ผู้จัดการโปรเจค",
+  site_engineer: "วิศวกรหน้างาน",
+  worker: "ช่าง / คนงาน",
+  client: "ลูกค้า",
+};

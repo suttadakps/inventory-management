@@ -4,15 +4,7 @@ import { AppSidebar } from "@/components/layout/AppSidebar";
 import { canManageUsers } from "@/lib/users/permissions";
 import { MobileSidebarProvider } from "@/components/layout/MobileSidebarContext";
 import { MobileMenuButton } from "@/components/layout/MobileMenuButton";
-
-const ROLE_TH: Record<string, string> = {
-  owner: "เจ้าของบริษัท",
-  admin: "ผู้ดูแลระบบ",
-  ae: "AE / ผู้จัดการโปรเจค",
-  site_engineer: "วิศวกรหน้างาน",
-  worker: "ช่าง / คนงาน",
-  client: "ลูกค้า",
-};
+import { ROLE_TH } from "@/lib/auth/roles";
 
 /**
  * Cream operations shell used across authenticated ARTIVERGES NEXT pages:

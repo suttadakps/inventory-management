@@ -115,9 +115,16 @@ function SidebarContent({
 export function AppSidebar({
   roleLabel,
   canManageUsers,
+  /**
+   * Drop the static desktop column and keep only the drawer. The site portal
+   * runs a single centred column at every width, so staff reach the back
+   * office there through the hamburger rather than a second sidebar.
+   */
+  drawerOnly = false,
 }: {
   roleLabel: string;
   canManageUsers: boolean;
+  drawerOnly?: boolean;
 }) {
   const pathname = usePathname();
   const { open, setOpen } = useMobileSidebar();
@@ -132,18 +139,21 @@ export function AppSidebar({
   return (
     <>
       {/* Desktop: static sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-[#e7e1d5] bg-[#fbfaf6] lg:flex print:!hidden">
-        <SidebarContent
-          roleLabel={roleLabel}
-          pathname={pathname}
-          canManageUsers={canManageUsers}
-        />
-      </aside>
+      {!drawerOnly && (
+        <aside className="hidden w-64 shrink-0 flex-col border-r border-[#e7e1d5] bg-[#fbfaf6] lg:flex print:!hidden">
+          <SidebarContent
+            roleLabel={roleLabel}
+            pathname={pathname}
+            canManageUsers={canManageUsers}
+          />
+        </aside>
+      )}
 
       {/* Mobile/tablet: off-canvas drawer, toggled by the hamburger button in the top bar */}
       <div
         className={cn(
-          "fixed inset-0 z-50 lg:hidden",
+          "fixed inset-0 z-50",
+          drawerOnly ? "" : "lg:hidden",
           open ? "pointer-events-auto" : "pointer-events-none"
         )}
         aria-hidden={!open}

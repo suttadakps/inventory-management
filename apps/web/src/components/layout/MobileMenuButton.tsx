@@ -2,8 +2,12 @@
 
 import { useMobileSidebar } from "@/components/layout/MobileSidebarContext";
 
-/** Hamburger button shown in the top bar on mobile/tablet (hidden on lg+, where the sidebar is always visible). */
-export function MobileMenuButton() {
+/**
+ * Hamburger button for the top bar. Hidden on lg+ by default, where the
+ * sidebar is always on screen; `always` keeps it at every width for shells
+ * that have no static sidebar at all, such as the site portal.
+ */
+export function MobileMenuButton({ always = false }: { always?: boolean }) {
   const { setOpen } = useMobileSidebar();
 
   return (
@@ -11,7 +15,9 @@ export function MobileMenuButton() {
       type="button"
       onClick={() => setOpen(true)}
       aria-label="เปิดเมนู"
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#e2ddd0] bg-white text-text-primary transition-colors hover:bg-[#faf8f3] lg:hidden"
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#e2ddd0] bg-white text-text-primary transition-colors hover:bg-[#faf8f3] ${
+        always ? "" : "lg:hidden"
+      }`}
     >
       <svg
         width="18"
