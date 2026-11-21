@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import type { ProjectStatus } from "@artiverges/database";
 
 import { requireUser } from "@/lib/auth/session";
-import { getSiteProject } from "@/lib/site/repository";
+import { countSiteProjects, getSiteProject } from "@/lib/site/repository";
 import { canAnswerApproval, canUpdateSite } from "@/lib/site/permissions";
 import { canSeeMoney } from "@/lib/auth/roles";
 import { STATUS_TH } from "@/lib/projects/statusLabels";
@@ -30,7 +30,10 @@ export default async function SiteProjectPage({
   const user = await requireUser();
   const { projectId } = await params;
   const canSeeCost = canSeeMoney(user.role);
-  const project = await getSiteProject(user, projectId, canSeeCost);
+  const [project, projectCount] = await Promise.all([
+    getSiteProject(user, projectId, canSeeCost),
+    countSiteProjects(user),
+  ]);
   if (!project) notFound();
 
   const canEdit = canUpdateSite(user.role);
@@ -46,12 +49,16 @@ export default async function SiteProjectPage({
 
   return (
     <div className="space-y-5">
-      <Link
-        href="/site"
-        className="inline-block text-body-sm text-text-secondary hover:underline"
-      >
-        ← กลับไปหน้างานของฉัน
-      </Link>
+      {/* With one project the list redirects straight back here, so the
+          link would do nothing. */}
+      {projectCount > 1 && (
+        <Link
+          href="/site"
+          className="inline-block text-body-sm text-text-secondary hover:underline"
+        >
+          ← กลับไปหน้างานของฉัน
+        </Link>
+      )}
 
       <ContentCard className="p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">

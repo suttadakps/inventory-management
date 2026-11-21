@@ -74,6 +74,13 @@ export async function listSiteProjects(
   }));
 }
 
+/** How many projects this user can reach — cheap enough to ask on any page. */
+export async function countSiteProjects(user: CurrentUser): Promise<number> {
+  return prisma.project.count({
+    where: { deletedAt: null, ...scopeWhere(user) },
+  });
+}
+
 export type SiteMilestone = {
   id: string;
   name: string;

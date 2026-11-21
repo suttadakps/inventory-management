@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import type { ProjectStatus } from "@artiverges/database";
 
 import { requireUser } from "@/lib/auth/session";
@@ -13,6 +14,13 @@ export const metadata: Metadata = { title: "งานของฉัน · ARTIV
 export default async function SiteHomePage() {
   const user = await requireUser();
   const projects = await listSiteProjects(user);
+
+  // A client almost always has the one job with us, and a list of one is a
+  // page they would only ever click through. Send them straight to it.
+  // With more than one there is nothing to choose for them, so the list stays.
+  if (user.role === "client" && projects.length === 1) {
+    redirect(`/site/${projects[0]!.id}`);
+  }
 
   return (
     <div className="space-y-5">
