@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 
 import {
   deleteSiteLogFileAction,
+  restoreSiteLogFileAction,
   uploadSiteLogFileAction,
 } from "@/lib/site/actions";
 import { downscale } from "@/lib/site/downscale";
 import type { SiteLogFile } from "@/lib/site/repository";
+import { UndoToast } from "@/components/site/UndoToast";
 
 const ACCEPT =
   "image/*,application/pdf,.doc,.docx,.xls,.xlsx";
@@ -56,6 +58,7 @@ export function SiteLogFiles({
     null
   );
   const [error, setError] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ id: string; name: string } | null>(null);
 
   const upload = async (picked: File[]) => {
     if (picked.length === 0) return;
@@ -81,8 +84,19 @@ export function SiteLogFiles({
     if (failed < picked.length) router.refresh();
   };
 
-  const remove = async (id: string) => {
-    const res = await deleteSiteLogFileAction(id);
+  const remove = async (file: SiteLogFile) => {
+    const res = await deleteSiteLogFileAction(file.id);
+    if (res.ok) {
+      setUndo({ id: file.id, name: file.name });
+      router.refresh();
+    } else setError(res.error);
+  };
+
+  const undoRemove = async () => {
+    if (!undo) return;
+    const id = undo.id;
+    setUndo(null);
+    const res = await restoreSiteLogFileAction(id);
     if (res.ok) router.refresh();
     else setError(res.error);
   };
@@ -115,7 +129,7 @@ export function SiteLogFiles({
               {(canDeleteAny || f.uploadedById === myId) && (
                 <button
                   type="button"
-                  onClick={() => remove(f.id)}
+                  onClick={() => remove(f)}
                   aria-label={`ลบไฟล์ ${f.name}`}
                   className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-text-secondary active:bg-[#f7e0dc] active:text-danger"
                 >
@@ -152,6 +166,14 @@ export function SiteLogFiles({
       )}
 
       {error && <p className="mt-1 text-caption text-danger">{error}</p>}
+
+      {undo && (
+        <UndoToast
+          message={`ลบไฟล์ "${undo.name}" แล้ว`}
+          onUndo={undoRemove}
+          onDismiss={() => setUndo(null)}
+        />
+      )}
     </div>
   );
 }

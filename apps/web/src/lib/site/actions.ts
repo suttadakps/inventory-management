@@ -72,6 +72,19 @@ export async function deleteMilestoneAction(
   return { ok: true };
 }
 
+/** Undo for the step the × just removed. */
+export async function restoreMilestoneAction(
+  projectId: string,
+  milestoneId: string
+): Promise<SiteResult> {
+  const auth = await authorize(projectId);
+  if (!auth.ok) return auth;
+
+  await repo.restoreMilestone(milestoneId);
+  revalidatePath(`/site/${projectId}`);
+  return { ok: true };
+}
+
 /** Takes the file as FormData so the bytes never pass through a JSON payload. */
 export async function uploadSitePhotoAction(
   formData: FormData
@@ -118,6 +131,18 @@ export async function deleteSitePhotoAction(
   if (!auth.ok) return auth;
 
   await repo.deleteSitePhoto(photoId);
+  revalidatePath(`/site/${projectId}`);
+  return { ok: true };
+}
+
+export async function restoreSitePhotoAction(
+  projectId: string,
+  photoId: string
+): Promise<SiteResult> {
+  const auth = await authorize(projectId);
+  if (!auth.ok) return auth;
+
+  await repo.restoreSitePhoto(photoId);
   revalidatePath(`/site/${projectId}`);
   return { ok: true };
 }
@@ -176,6 +201,100 @@ export async function setMilestoneInspectionAction(
 
   await repo.setMilestoneInspection(milestoneId, inspection, auth.user.id);
   revalidatePath(`/site/${auth.projectId}`);
+  return { ok: true };
+}
+
+// ---- Daily work notes -------------------------------------------------------
+
+/**
+ * Creates the note first and returns its id, so the client can then push its
+ * photos up one request at a time: a set of them together would blow the
+ * serverless body limit, and a failure on the fourth should not cost the
+ * three already stored or the note itself.
+ */
+export async function addDailyLogAction(
+  projectId: string,
+  milestoneId: string,
+  workDate: string,
+  note: string
+): Promise<{ ok: true; logId: string } | { ok: false; error: string }> {
+  const auth = await authorize(projectId);
+  if (!auth.ok) return auth;
+
+  const day = workDate || new Date().toISOString().slice(0, 10);
+  if (Number.isNaN(new Date(`${day}T00:00:00`).getTime()))
+    return { ok: false, error: "วันที่ไม่ถูกต้อง" };
+
+  const logId = await repo.addDailyLog(
+    projectId,
+    milestoneId,
+    day,
+    note.trim() || null,
+    auth.user.id
+  );
+  revalidatePath(`/site/${projectId}`);
+  return { ok: true, logId };
+}
+
+export async function uploadDailyLogPhotoAction(
+  formData: FormData
+): Promise<SiteResult> {
+  const logId = String(formData.get("logId") ?? "");
+  const target = await repo.dailyLogTarget(logId);
+  if (!target) return { ok: false, error: "ไม่พบบันทึกนี้" };
+
+  const auth = await authorize(target.projectId);
+  if (!auth.ok) return auth;
+
+  const file = formData.get("photo");
+  if (!(file instanceof File) || file.size === 0)
+    return { ok: false, error: "กรุณาเลือกรูปภาพ" };
+  if (!ALLOWED_TYPES.includes(file.type))
+    return { ok: false, error: "รองรับเฉพาะไฟล์ JPG, PNG หรือ WebP" };
+  if (file.size > MAX_PHOTO_BYTES)
+    return { ok: false, error: "ไฟล์ใหญ่เกินไป ลองถ่ายใหม่หรือย่อรูปก่อน" };
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  try {
+    await repo.addDailyLogPhoto(
+      target.projectId,
+      logId,
+      target.milestoneId,
+      target.workDate,
+      { buffer, contentType: file.type },
+      auth.user.id
+    );
+  } catch {
+    return { ok: false, error: "อัพโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง" };
+  }
+
+  revalidatePath(`/site/${target.projectId}`);
+  return { ok: true };
+}
+
+export async function deleteDailyLogAction(
+  logId: string
+): Promise<SiteResult> {
+  const projectId = await repo.dailyLogProject(logId);
+  if (!projectId) return { ok: false, error: "ไม่พบบันทึกนี้" };
+  const auth = await authorize(projectId);
+  if (!auth.ok) return auth;
+
+  await repo.deleteDailyLog(logId);
+  revalidatePath(`/site/${projectId}`);
+  return { ok: true };
+}
+
+export async function restoreDailyLogAction(
+  logId: string
+): Promise<SiteResult> {
+  const projectId = await repo.dailyLogProject(logId);
+  if (!projectId) return { ok: false, error: "ไม่พบบันทึกนี้" };
+  const auth = await authorize(projectId);
+  if (!auth.ok) return auth;
+
+  await repo.restoreDailyLog(logId);
+  revalidatePath(`/site/${projectId}`);
   return { ok: true };
 }
 
@@ -432,6 +551,22 @@ export async function deleteSiteLogFileAction(
   return { ok: true };
 }
 
+export async function restoreSiteLogFileAction(
+  fileId: string
+): Promise<SiteResult> {
+  const user = await requireUser();
+  const owner = await repo.siteLogFileOwner(fileId);
+  if (!owner) return { ok: false, error: "ไม่พบไฟล์นี้" };
+  if (!(await repo.canAccessProject(user, owner.projectId)))
+    return { ok: false, error: "ไม่พบโปรเจคนี้" };
+  if (!canUpdateSite(user.role) && owner.uploadedById !== user.id)
+    return { ok: false, error: "ไม่มีสิทธิ์แก้ไข" };
+
+  await repo.restoreSiteLogFile(fileId);
+  revalidatePath(`/site/${owner.projectId}`);
+  return { ok: true };
+}
+
 export async function deleteSiteLogAction(
   entryId: string
 ): Promise<SiteResult> {
@@ -441,6 +576,19 @@ export async function deleteSiteLogAction(
   if (!auth.ok) return auth;
 
   await repo.deleteSiteLogEntry(entryId);
+  revalidatePath(`/site/${projectId}`);
+  return { ok: true };
+}
+
+export async function restoreSiteLogAction(
+  entryId: string
+): Promise<SiteResult> {
+  const projectId = await repo.siteLogEntryProject(entryId);
+  if (!projectId) return { ok: false, error: "ไม่พบรายการนี้" };
+  const auth = await authorize(projectId);
+  if (!auth.ok) return auth;
+
+  await repo.restoreSiteLogEntry(entryId);
   revalidatePath(`/site/${projectId}`);
   return { ok: true };
 }

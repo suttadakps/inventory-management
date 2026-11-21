@@ -31,6 +31,7 @@ model User {
   siteLogCreated    SiteLogEntry[]   @relation("SiteLogAuthor")
   siteLogAnswered   SiteLogEntry[]   @relation("SiteLogResponder")
   siteLogFiles      SiteLogAttachment[] @relation("SiteLogAttachmentUploader")
+  dailyLogs         SiteDailyLog[]   @relation("SiteDailyLogAuthor")
 
   @@map("profiles")
 }
@@ -91,6 +92,7 @@ model Project {
   payments           Payment[]
   payrollAllocations Payroll[]              @relation("PayrollProject")
   photos             Photo[]
+  dailyLogs          SiteDailyLog[]
   members            ProjectMember[]
   notes              ProjectNote[]
   statusHistory      ProjectStatusHistory[]
@@ -894,6 +896,7 @@ model Task {
   updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt    DateTime?  @map("deleted_at") @db.Timestamptz(6)
   photos       Photo[]
+  dailyLogs    SiteDailyLog[]
   logEntries   SiteLogEntry[]
   assignee     User?      @relation("TaskAssignee", fields: [assigneeId], references: [id])
   inspectedBy  User?      @relation("TaskInspector", fields: [inspectedById], references: [id])
@@ -936,6 +939,9 @@ model Photo {
   id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   projectId    String      @map("project_id") @db.Uuid
   taskId       String?     @map("task_id") @db.Uuid
+  /// Set when the photo was taken as part of a day's work note. It still
+  /// belongs to the project, so it shows in the gallery either way.
+  dailyLogId   String?     @map("daily_log_id") @db.Uuid
   uploadedById String?     @map("uploaded_by") @db.Uuid
   fileUrl      String      @map("file_url")
   caption      String?
@@ -945,12 +951,36 @@ model Photo {
   deletedAt    DateTime?   @map("deleted_at") @db.Timestamptz(6)
   project      Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   task         Task?       @relation(fields: [taskId], references: [id])
+  dailyLog     SiteDailyLog? @relation(fields: [dailyLogId], references: [id])
   uploader     User?       @relation("PhotoUploader", fields: [uploadedById], references: [id])
 
   @@index([projectId])
   @@index([taskId])
+  @@index([dailyLogId])
   @@index([uploadedById])
   @@map("photos")
+}
+
+/// One day's work on one step: what was done, and the photos of it. The
+/// milestone answers "where are we"; this answers "what happened".
+model SiteDailyLog {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String    @map("project_id") @db.Uuid
+  milestoneId String    @map("milestone_id") @db.Uuid
+  workDate    DateTime  @map("work_date") @db.Date
+  note        String?
+  createdById String?   @map("created_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  milestone   Task      @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  createdBy   User?     @relation("SiteDailyLogAuthor", fields: [createdById], references: [id])
+  photos      Photo[]
+
+  @@index([milestoneId, workDate])
+  @@map("site_daily_logs")
 }
 
 model Notification {

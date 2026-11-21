@@ -7,15 +7,22 @@ import {
   addMilestoneAction,
   addMilestoneApprovalAction,
   deleteMilestoneAction,
+  restoreMilestoneAction,
   setMilestoneInspectionAction,
   setMilestoneProgressAction,
   setMilestoneStatusAction,
   setSiteLogStatusAction,
 } from "@/lib/site/actions";
-import type { SiteLogItem, SiteMilestone } from "@/lib/site/repository";
+import type {
+  SiteDailyLog,
+  SiteLogItem,
+  SiteMilestone,
+} from "@/lib/site/repository";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 import { SignaturePad } from "@/components/site/SignaturePad";
 import { SiteLogFiles } from "@/components/site/SiteLogFiles";
+import { UndoToast } from "@/components/site/UndoToast";
+import { SiteDailyLogs } from "@/components/site/SiteDailyLogs";
 
 const STATUS: Record<string, { label: string; tone: StatusTone }> = {
   todo: { label: "ยังไม่เริ่ม", tone: "gray" },
@@ -99,6 +106,7 @@ export function SiteMilestones({
   projectId,
   milestones,
   log,
+  dailyLogs,
   canEdit,
   canAnswer,
   myName,
@@ -108,6 +116,8 @@ export function SiteMilestones({
   milestones: SiteMilestone[];
   /** The whole site log; approvals are matched to their step from here. */
   log: SiteLogItem[];
+  /** The project's daily notes, matched to their step the same way. */
+  dailyLogs: SiteDailyLog[];
   canEdit: boolean;
   canAnswer: boolean;
   /** Prefilled as the approver so the common case is a single tap. */
@@ -121,6 +131,16 @@ export function SiteMilestones({
   const [name, setName] = useState("");
   const [due, setDue] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ id: string; name: string } | null>(null);
+
+  // The list is held locally so a tap feels instant, which means it has to be
+  // re-synced whenever the server sends a new one — after an add, an undo or
+  // any other refresh. Without this the optimistic copy quietly goes stale.
+  const [seen, setSeen] = useState(milestones);
+  if (seen !== milestones) {
+    setSeen(milestones);
+    setItems(milestones);
+  }
 
   /** Which step has its detail panel open — one at a time keeps the list short. */
   const [openStep, setOpenStep] = useState<string | null>(null);
@@ -151,6 +171,16 @@ export function SiteMilestones({
     }
     return m;
   }, [log]);
+
+  const notesByStep = useMemo(() => {
+    const m = new Map<string, SiteDailyLog[]>();
+    for (const n of dailyLogs) {
+      const list = m.get(n.milestoneId);
+      if (list) list.push(n);
+      else m.set(n.milestoneId, [n]);
+    }
+    return m;
+  }, [dailyLogs]);
 
   const openProgress = (m: SiteMilestone) => {
     setOpenStep(m.id);
@@ -194,10 +224,26 @@ export function SiteMilestones({
     });
   };
 
-  const remove = (id: string) => {
-    setItems((prev) => prev.filter((x) => x.id !== id));
+  const remove = (m: SiteMilestone) => {
+    setItems((prev) => prev.filter((x) => x.id !== m.id));
+    setUndo({ id: m.id, name: m.name });
     startTransition(async () => {
-      await deleteMilestoneAction(projectId, id);
+      const res = await deleteMilestoneAction(projectId, m.id);
+      if (!res.ok) {
+        setError(res.error);
+        setUndo(null);
+      }
+      router.refresh();
+    });
+  };
+
+  const undoRemove = () => {
+    if (!undo) return;
+    const id = undo.id;
+    setUndo(null);
+    startTransition(async () => {
+      const res = await restoreMilestoneAction(projectId, id);
+      if (!res.ok) setError(res.error);
       router.refresh();
     });
   };
@@ -386,6 +432,13 @@ export function SiteMilestones({
                     </div>
                   </div>
                 )}
+
+                <SiteDailyLogs
+                  projectId={projectId}
+                  milestoneId={m.id}
+                  logs={notesByStep.get(m.id) ?? []}
+                  canEdit={canEdit}
+                />
 
                 {/* ---- Approvals recorded against this step ---------------- */}
                 {(approvals.length > 0 || canEdit) && (
@@ -674,7 +727,7 @@ export function SiteMilestones({
                       </button>
                       <button
                         type="button"
-                        onClick={() => remove(m.id)}
+                        onClick={() => remove(m)}
                         aria-label={`ลบ ${m.name}`}
                         className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded-full text-text-secondary active:bg-[#f7e0dc] active:text-danger"
                       >
@@ -794,6 +847,14 @@ export function SiteMilestones({
             </button>
           </div>
         </div>
+      )}
+
+      {undo && (
+        <UndoToast
+          message={`ลบขั้นตอน "${undo.name}" แล้ว`}
+          onUndo={undoRemove}
+          onDismiss={() => setUndo(null)}
+        />
       )}
     </div>
   );

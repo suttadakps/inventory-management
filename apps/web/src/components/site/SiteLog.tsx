@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   addSiteLogAction,
   deleteSiteLogAction,
+  restoreSiteLogAction,
   setSiteLogStatusAction,
   type SiteLogFormInput,
 } from "@/lib/site/actions";
@@ -18,6 +19,7 @@ import type {
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 import { SignaturePad } from "@/components/site/SignaturePad";
 import { SiteLogFiles } from "@/components/site/SiteLogFiles";
+import { UndoToast } from "@/components/site/UndoToast";
 
 /**
  * The six lists a site update has to carry besides the milestones. They share
@@ -184,6 +186,7 @@ export function SiteLog({
   const [signedOn, setSignedOn] = useState(todayStr());
   const [signature, setSignature] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ id: string; title: string } | null>(null);
 
   const spec = KINDS.find((k) => k.key === active)!;
   const items = useMemo(
@@ -240,11 +243,24 @@ export function SiteLog({
       } else setError(res.error);
     });
 
-  const remove = (id: string) =>
+  const remove = (item: SiteLogItem) =>
     startTransition(async () => {
-      await deleteSiteLogAction(id);
+      const res = await deleteSiteLogAction(item.id);
+      if (res.ok) setUndo({ id: item.id, title: item.title });
+      else setError(res.error);
       router.refresh();
     });
+
+  const undoRemove = () => {
+    if (!undo) return;
+    const id = undo.id;
+    setUndo(null);
+    startTransition(async () => {
+      const res = await restoreSiteLogAction(id);
+      if (!res.ok) setError(res.error);
+      router.refresh();
+    });
+  };
 
   return (
     <div className="space-y-4">
@@ -389,7 +405,7 @@ export function SiteLog({
                   {canEdit && (
                     <button
                       type="button"
-                      onClick={() => remove(e.id)}
+                      onClick={() => remove(e)}
                       aria-label={`ลบ ${e.title}`}
                       className="shrink-0 text-text-secondary hover:text-danger"
                     >
@@ -654,6 +670,14 @@ export function SiteLog({
             </div>
           )}
         </div>
+      )}
+
+      {undo && (
+        <UndoToast
+          message={`ลบ "${undo.title}" แล้ว`}
+          onUndo={undoRemove}
+          onDismiss={() => setUndo(null)}
+        />
       )}
     </div>
   );

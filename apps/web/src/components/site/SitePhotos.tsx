@@ -3,9 +3,14 @@
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-import { deleteSitePhotoAction, uploadSitePhotoAction } from "@/lib/site/actions";
+import {
+  deleteSitePhotoAction,
+  restoreSitePhotoAction,
+  uploadSitePhotoAction,
+} from "@/lib/site/actions";
 import { downscale } from "@/lib/site/downscale";
 import type { SitePhoto } from "@/lib/site/repository";
+import { UndoToast } from "@/components/site/UndoToast";
 
 const dayFmt = new Intl.DateTimeFormat("th-TH", {
   weekday: "short",
@@ -43,6 +48,7 @@ export function SitePhotos({
   );
   const [error, setError] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<SitePhoto | null>(null);
+  const [undo, setUndo] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   // One day per heading, so a week of work reads as a diary rather than a pile.
@@ -104,9 +110,22 @@ export function SitePhotos({
 
   const remove = (id: string) =>
     startTransition(async () => {
-      await deleteSitePhotoAction(projectId, id);
+      const res = await deleteSitePhotoAction(projectId, id);
+      if (res.ok) setUndo(id);
+      else setError(res.error);
       router.refresh();
     });
+
+  const undoRemove = () => {
+    if (!undo) return;
+    const id = undo;
+    setUndo(null);
+    startTransition(async () => {
+      const res = await restoreSitePhotoAction(projectId, id);
+      if (!res.ok) setError(res.error);
+      router.refresh();
+    });
+  };
 
   const uploading = progress !== null;
 
@@ -271,6 +290,14 @@ export function SitePhotos({
             </p>
           </div>
         </div>
+      )}
+
+      {undo && (
+        <UndoToast
+          message="ลบรูปแล้ว"
+          onUndo={undoRemove}
+          onDismiss={() => setUndo(null)}
+        />
       )}
     </div>
   );

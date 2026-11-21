@@ -91,6 +91,16 @@ export type SitePhoto = {
   uploaderName: string | null;
 };
 
+/** One day's work on one step, with the photos taken that day. */
+export type SiteDailyLog = {
+  id: string;
+  milestoneId: string;
+  workDate: string;
+  note: string | null;
+  authorName: string | null;
+  photos: { id: string; url: string }[];
+};
+
 export type SiteProjectDetail = {
   id: string;
   name: string;
@@ -101,6 +111,7 @@ export type SiteProjectDetail = {
   endDate: string | null;
   milestones: SiteMilestone[];
   photos: SitePhoto[];
+  dailyLogs: SiteDailyLog[];
   log: SiteLogItem[];
 };
 
@@ -157,7 +168,10 @@ export async function getSiteProject(
   });
   if (!p) return null;
 
-  const log = await listSiteLog(p.id, withCost);
+  const [log, dailyLogs] = await Promise.all([
+    listSiteLog(p.id, withCost),
+    listDailyLogs(p.id),
+  ]);
 
   return {
     id: p.id,
@@ -194,8 +208,133 @@ export async function getSiteProject(
       takenAt: (ph.takenAt ?? ph.createdAt).toISOString(),
       uploaderName: ph.uploader?.fullName ?? ph.uploader?.email ?? null,
     })),
+    dailyLogs,
     log,
   };
+}
+
+// ---- Daily work notes -------------------------------------------------------
+
+export async function listDailyLogs(
+  projectId: string
+): Promise<SiteDailyLog[]> {
+  const rows = await prisma.siteDailyLog.findMany({
+    where: { projectId, deletedAt: null },
+    orderBy: [{ workDate: "desc" }, { createdAt: "desc" }],
+    select: {
+      id: true,
+      milestoneId: true,
+      workDate: true,
+      note: true,
+      createdBy: { select: { fullName: true, email: true } },
+      photos: {
+        where: { deletedAt: null },
+        orderBy: { createdAt: "asc" },
+        select: { id: true, fileUrl: true },
+      },
+    },
+  });
+
+  return rows.map((r) => ({
+    id: r.id,
+    milestoneId: r.milestoneId,
+    workDate: r.workDate.toISOString().slice(0, 10),
+    note: r.note,
+    authorName: r.createdBy?.fullName ?? r.createdBy?.email ?? null,
+    photos: r.photos.map((p) => ({ id: p.id, url: p.fileUrl })),
+  }));
+}
+
+export async function addDailyLog(
+  projectId: string,
+  milestoneId: string,
+  workDate: string,
+  note: string | null,
+  actorId: string
+): Promise<string> {
+  const row = await prisma.siteDailyLog.create({
+    data: {
+      projectId,
+      milestoneId,
+      workDate: new Date(`${workDate}T00:00:00`),
+      note,
+      createdById: actorId,
+    },
+    select: { id: true },
+  });
+  return row.id;
+}
+
+/** The project a note belongs to, for authorizing an edit or an upload. */
+export async function dailyLogProject(logId: string): Promise<string | null> {
+  const row = await prisma.siteDailyLog.findUnique({
+    where: { id: logId },
+    select: { projectId: true },
+  });
+  return row?.projectId ?? null;
+}
+
+export async function deleteDailyLog(logId: string): Promise<void> {
+  await prisma.siteDailyLog.update({
+    where: { id: logId },
+    data: { deletedAt: new Date() },
+  });
+}
+
+export async function restoreDailyLog(logId: string): Promise<void> {
+  await prisma.siteDailyLog.update({
+    where: { id: logId },
+    data: { deletedAt: null },
+  });
+}
+
+/**
+ * A photo filed under a day's note. It is written to the same `photos` table
+ * as any other site photo — with the note's date as takenAt — so it shows up
+ * in the project gallery as well, rather than being hidden inside the note.
+ */
+export async function addDailyLogPhoto(
+  projectId: string,
+  logId: string,
+  milestoneId: string,
+  workDate: Date,
+  file: { buffer: Buffer; contentType: string },
+  actorId: string
+): Promise<void> {
+  const ext = file.contentType === "image/png" ? "png" : "jpg";
+  const storagePath = `${projectId}/${crypto.randomUUID()}.${ext}`;
+
+  const supabase = createSupabaseServiceRoleClient();
+  const { error } = await supabase.storage
+    .from(BUCKET)
+    .upload(storagePath, file.buffer, { contentType: file.contentType });
+  if (error) throw error;
+
+  const { data } = supabase.storage.from(BUCKET).getPublicUrl(storagePath);
+
+  await prisma.photo.create({
+    data: {
+      projectId,
+      taskId: milestoneId,
+      dailyLogId: logId,
+      fileUrl: data.publicUrl,
+      takenAt: workDate,
+      uploadedById: actorId,
+    },
+  });
+}
+
+/** Where to file a photo: the note's project, step and date in one read. */
+export async function dailyLogTarget(logId: string): Promise<{
+  projectId: string;
+  milestoneId: string;
+  workDate: Date;
+} | null> {
+  const row = await prisma.siteDailyLog.findUnique({
+    where: { id: logId },
+    select: { projectId: true, milestoneId: true, workDate: true },
+  });
+  return row;
 }
 
 /** Which project a milestone belongs to, for authorizing an edit to it. */
@@ -264,6 +403,21 @@ export async function setMilestoneStatus(
   return task.projectId;
 }
 
+/**
+ * Undo for a deleted step. Deletes here are soft, so this is a flag flip
+ * rather than a re-insert, and the step comes back with its progress,
+ * inspection state and approvals still attached.
+ */
+export async function restoreMilestone(milestoneId: string): Promise<string> {
+  const t = await prisma.task.update({
+    where: { id: milestoneId },
+    data: { deletedAt: null },
+    select: { projectId: true },
+  });
+  await syncProgress(t.projectId);
+  return t.projectId;
+}
+
 export async function deleteMilestone(milestoneId: string): Promise<string> {
   const task = await prisma.task.update({
     where: { id: milestoneId },
@@ -322,6 +476,15 @@ export async function uploadSitePhoto(
       uploadedById: actorId,
     },
   });
+}
+
+export async function restoreSitePhoto(photoId: string): Promise<string> {
+  const photo = await prisma.photo.update({
+    where: { id: photoId },
+    data: { deletedAt: null },
+    select: { projectId: true },
+  });
+  return photo.projectId;
 }
 
 export async function deleteSitePhoto(photoId: string): Promise<string> {
@@ -621,6 +784,15 @@ export async function setSiteLogStatus(
   return r.projectId;
 }
 
+export async function restoreSiteLogEntry(entryId: string): Promise<string> {
+  const r = await prisma.siteLogEntry.update({
+    where: { id: entryId },
+    data: { deletedAt: null },
+    select: { projectId: true },
+  });
+  return r.projectId;
+}
+
 export async function deleteSiteLogEntry(entryId: string): Promise<string> {
   const r = await prisma.siteLogEntry.update({
     where: { id: entryId },
@@ -683,6 +855,13 @@ export async function deleteSiteLogFile(fileId: string): Promise<void> {
   await prisma.siteLogAttachment.update({
     where: { id: fileId },
     data: { deletedAt: new Date() },
+  });
+}
+
+export async function restoreSiteLogFile(fileId: string): Promise<void> {
+  await prisma.siteLogAttachment.update({
+    where: { id: fileId },
+    data: { deletedAt: null },
   });
 }
 
