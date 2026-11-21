@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { requireUser, type CurrentUser } from "@/lib/auth/session";
-import { canSeeMoney } from "@/lib/auth/roles";
+import { canSeeMoney, isRole } from "@/lib/auth/roles";
 import { canAnswerApproval, canUpdateSite } from "./permissions";
 import * as repo from "./repository";
 
@@ -318,7 +318,22 @@ export type SiteLogFormInput = {
   orderedAt: string;
   etaAt: string;
   arrivedAt: string;
+  visibleRoles: string[];
 };
+
+/**
+ * Owner and admin always see an entry, so storing them changes nothing and
+ * only invites a list that looks editable but is not. An empty list means
+ * everyone, which is also what every row predating the setting holds.
+ */
+function cleanRoles(roles: string[]): string[] {
+  const picked = roles.filter(
+    (r) => isRole(r) && r !== "owner" && r !== "admin"
+  );
+  // Everything ticked is the same as no restriction; keep it as the simpler
+  // of the two so the list does not have to be migrated when a role is added.
+  return picked.length === 4 ? [] : picked;
+}
 
 export async function addSiteLogAction(
   projectId: string,
@@ -357,9 +372,25 @@ export async function addSiteLogAction(
       orderedAt: input.orderedAt || null,
       etaAt: input.etaAt || null,
       arrivedAt: input.arrivedAt || null,
+      visibleRoles: cleanRoles(input.visibleRoles),
     },
     auth.user.id
   );
+  revalidatePath(`/site/${projectId}`);
+  return { ok: true };
+}
+
+/** Changing who may see an entry is a back-office decision, not a portal one. */
+export async function setSiteLogVisibilityAction(
+  entryId: string,
+  roles: string[]
+): Promise<SiteResult> {
+  const projectId = await repo.siteLogEntryProject(entryId);
+  if (!projectId) return { ok: false, error: "ไม่พบรายการนี้" };
+  const auth = await authorize(projectId);
+  if (!auth.ok) return auth;
+
+  await repo.setSiteLogVisibility(entryId, cleanRoles(roles));
   revalidatePath(`/site/${projectId}`);
   return { ok: true };
 }
@@ -399,6 +430,7 @@ export async function addMilestoneApprovalAction(
       orderedAt: null,
       etaAt: null,
       arrivedAt: null,
+      visibleRoles: [],
     },
     auth.user.id
   );

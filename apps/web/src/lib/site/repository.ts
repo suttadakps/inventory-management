@@ -2,6 +2,7 @@ import crypto from "crypto";
 
 import { prisma } from "@/lib/db";
 import type { CurrentUser } from "@/lib/auth/session";
+import type { Role } from "@/lib/auth/roles";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/serviceRole";
 import { canViewAllProjects } from "@/lib/projects/permissions";
 
@@ -179,7 +180,7 @@ export async function getSiteProject(
   if (!p) return null;
 
   const [log, dailyLogs] = await Promise.all([
-    listSiteLog(p.id, withCost),
+    listSiteLog(p.id, withCost, user.role),
     listDailyLogs(p.id),
   ]);
 
@@ -613,9 +614,14 @@ export type SiteLogItem = {
   orderedAt: string | null;
   etaAt: string | null;
   arrivedAt: string | null;
+  /** Roles allowed to see it; empty means everyone on the project. */
+  visibleRoles: string[];
   files: SiteLogFile[];
   createdAt: string;
 };
+
+/** Owner and admin are the company — a document is never hidden from them. */
+const ALWAYS_SEES: readonly Role[] = ["owner", "admin"];
 
 const d = (x: Date | null) => (x ? x.toISOString().slice(0, 10) : null);
 
@@ -626,10 +632,22 @@ const d = (x: Date | null) => (x ? x.toISOString().slice(0, 10) : null);
  */
 export async function listSiteLog(
   projectId: string,
-  withCost: boolean
+  withCost: boolean,
+  viewerRole: Role
 ): Promise<SiteLogItem[]> {
+  // An empty list is the pre-setting default and means everyone; owner and
+  // admin bypass it so nothing can be hidden from the company itself.
+  const visibleToViewer = ALWAYS_SEES.includes(viewerRole)
+    ? {}
+    : {
+        OR: [
+          { visibleRoles: { isEmpty: true } },
+          { visibleRoles: { has: viewerRole } },
+        ],
+      };
+
   const rows = await prisma.siteLogEntry.findMany({
-    where: { projectId, deletedAt: null },
+    where: { projectId, deletedAt: null, ...visibleToViewer },
     orderBy: [{ status: "asc" }, { dueDate: "asc" }, { createdAt: "desc" }],
     select: {
       id: true,
@@ -654,6 +672,7 @@ export async function listSiteLog(
       orderedAt: true,
       etaAt: true,
       arrivedAt: true,
+      visibleRoles: true,
       createdAt: true,
       attachments: {
         where: { deletedAt: null },
@@ -694,6 +713,7 @@ export async function listSiteLog(
     orderedAt: d(r.orderedAt),
     etaAt: d(r.etaAt),
     arrivedAt: d(r.arrivedAt),
+    visibleRoles: r.visibleRoles,
     files: r.attachments.map((f) => ({
       id: f.id,
       url: f.fileUrl,
@@ -722,6 +742,7 @@ export type SiteLogInput = {
   orderedAt: string | null;
   etaAt: string | null;
   arrivedAt: string | null;
+  visibleRoles: string[];
 };
 
 export async function addSiteLogEntry(
@@ -746,9 +767,22 @@ export async function addSiteLogEntry(
       orderedAt: input.orderedAt ? new Date(input.orderedAt) : null,
       etaAt: input.etaAt ? new Date(input.etaAt) : null,
       arrivedAt: input.arrivedAt ? new Date(input.arrivedAt) : null,
+      visibleRoles: input.visibleRoles,
       createdById: actorId,
     },
   });
+}
+
+export async function setSiteLogVisibility(
+  entryId: string,
+  roles: string[]
+): Promise<string> {
+  const r = await prisma.siteLogEntry.update({
+    where: { id: entryId },
+    data: { visibleRoles: roles },
+    select: { projectId: true },
+  });
+  return r.projectId;
 }
 
 /** Stores a drawn signature next to the project's photos; returns its URL. */

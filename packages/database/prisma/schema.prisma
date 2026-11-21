@@ -1162,6 +1162,10 @@ model SiteLogEntry {
   daysImpact   Int?          @map("days_impact")
   costImpact   Decimal?      @map("cost_impact") @db.Decimal(14, 2)
   refDoc       String?       @map("ref_doc")
+  /// Which roles may see this entry at all. Empty means everyone on the
+  /// project, which is what every row predating the setting holds; owner and
+  /// admin see regardless, so a drawing can never be hidden from the company.
+  visibleRoles String[]      @map("visible_roles")
   /// Drawing revision currently in force, and when it was approved.
   revision     String?
   approvedAt   DateTime?     @map("approved_at") @db.Date

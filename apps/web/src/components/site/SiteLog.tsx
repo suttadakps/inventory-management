@@ -8,6 +8,7 @@ import {
   deleteSiteLogAction,
   restoreSiteLogAction,
   setSiteLogStatusAction,
+  setSiteLogVisibilityAction,
   type SiteLogFormInput,
 } from "@/lib/site/actions";
 import type {
@@ -42,6 +43,7 @@ const KINDS: {
     | "ordered"
     | "eta"
     | "arrived"
+    | "audience"
   )[];
   dueLabel: string;
   ownerLabel: string;
@@ -82,7 +84,7 @@ const KINDS: {
     key: "document",
     label: "แบบ/เอกสาร",
     blank: "ยังไม่มีแบบที่บันทึกไว้",
-    fields: ["revision", "approved", "ref"],
+    fields: ["revision", "approved", "ref", "audience"],
     dueLabel: "ต้องใช้ภายใน",
     ownerLabel: "ผู้จัดทำ",
   },
@@ -132,6 +134,82 @@ const todayStr = () => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
 
+/**
+ * Who a document may be shown to. Owner and admin are left out on purpose:
+ * they always see, so offering them would be a tickbox that does nothing.
+ */
+const AUDIENCE: { value: string; label: string }[] = [
+  { value: "ae", label: "AE / ผู้จัดการโปรเจค" },
+  { value: "site_engineer", label: "วิศวกรหน้างาน" },
+  { value: "worker", label: "ช่าง / คนงาน" },
+  { value: "client", label: "ลูกค้า" },
+];
+
+const audienceLabel = (roles: string[]): string => {
+  if (roles.length === 0) return "ทุกคนในโปรเจค";
+  return AUDIENCE.filter((a) => roles.includes(a.value))
+    .map((a) => a.label)
+    .join(", ");
+};
+
+/** Chips for picking an audience, shared by the add form and the edit row. */
+function AudiencePicker({
+  value,
+  onChange,
+}: {
+  value: string[];
+  onChange: (next: string[]) => void;
+}) {
+  // An empty stored list means everyone, which is every chip ticked here.
+  const on = (role: string) => value.length === 0 || value.includes(role);
+
+  const toggle = (role: string) => {
+    const current = value.length === 0 ? AUDIENCE.map((a) => a.value) : value;
+    const next = current.includes(role)
+      ? current.filter((r) => r !== role)
+      : [...current, role];
+    onChange(next);
+  };
+
+  return (
+    <div>
+      <p className="text-caption text-text-secondary">
+        ผู้มีสิทธิ์มองเห็น{" "}
+        <span className="text-text-disabled">
+          (เจ้าของบริษัทและผู้ดูแลระบบเห็นเสมอ)
+        </span>
+      </p>
+      <div className="mt-1 flex flex-wrap gap-1.5">
+        {AUDIENCE.map((a) => (
+          <button
+            key={a.value}
+            type="button"
+            onClick={() => toggle(a.value)}
+            aria-pressed={on(a.value)}
+            className={`inline-flex h-9 items-center rounded-full border px-3 text-caption font-medium transition-colors ${
+              on(a.value)
+                ? "border-primary-700 bg-primary-700 text-white"
+                : "border-[#e2ddd0] bg-white text-text-secondary"
+            }`}
+          >
+            {on(a.value) ? "✓ " : ""}
+            {a.label}
+          </button>
+        ))}
+      </div>
+      {value.length === 0 ? (
+        <p className="mt-1 text-caption text-text-secondary">
+          ตอนนี้: ทุกคนในโปรเจคเห็นได้
+        </p>
+      ) : (
+        <p className="mt-1 text-caption text-text-secondary">
+          ตอนนี้: {audienceLabel(value)} เท่านั้น
+        </p>
+      )}
+    </div>
+  );
+}
+
 const EMPTY: SiteLogFormInput = {
   kind: "issue",
   title: "",
@@ -147,6 +225,7 @@ const EMPTY: SiteLogFormInput = {
   orderedAt: "",
   etaAt: "",
   arrivedAt: "",
+  visibleRoles: [],
 };
 
 /** True once the due date has passed and the item is still unanswered. */
@@ -192,6 +271,8 @@ export function SiteLog({
   const [signature, setSignature] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ id: string; title: string } | null>(null);
+  const [editingAudience, setEditingAudience] = useState<string | null>(null);
+  const [audienceDraft, setAudienceDraft] = useState<string[]>([]);
 
   const spec = KINDS.find((k) => k.key === active)!;
   const items = useMemo(
@@ -256,6 +337,15 @@ export function SiteLog({
       });
       if (res.ok) {
         resetAnswer();
+        router.refresh();
+      } else setError(res.error);
+    });
+
+  const saveAudience = (id: string) =>
+    startTransition(async () => {
+      const res = await setSiteLogVisibilityAction(id, audienceDraft);
+      if (res.ok) {
+        setEditingAudience(null);
         router.refresh();
       } else setError(res.error);
     });
@@ -389,6 +479,54 @@ export function SiteLog({
                       canDeleteAny={canEdit}
                       myId={myId}
                     />
+
+                    {spec.fields.includes("audience") && (
+                      <div className="mt-1.5">
+                        {editingAudience === e.id && canEdit ? (
+                          <div className="rounded-lg border border-[#ece7db] p-2.5">
+                            <AudiencePicker
+                              value={audienceDraft}
+                              onChange={setAudienceDraft}
+                            />
+                            <div className="mt-2 flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => saveAudience(e.id)}
+                                className="inline-flex h-9 items-center rounded-lg bg-primary-700 px-4 text-body-sm font-semibold text-white"
+                              >
+                                บันทึก
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingAudience(null)}
+                                className="inline-flex h-9 items-center px-3 text-body-sm text-text-secondary"
+                              >
+                                ยกเลิก
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="text-caption text-text-secondary">
+                            👁 เห็นได้:{" "}
+                            <span className="text-text-primary">
+                              {audienceLabel(e.visibleRoles)}
+                            </span>
+                            {canEdit && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingAudience(e.id);
+                                  setAudienceDraft(e.visibleRoles);
+                                }}
+                                className="ml-2 font-semibold text-primary-700"
+                              >
+                                เปลี่ยน
+                              </button>
+                            )}
+                          </p>
+                        )}
+                      </div>
+                    )}
 
                     {/* An approval is answered, not worked on day by day. */}
                     {e.kind !== "approval" && (
@@ -673,6 +811,14 @@ export function SiteLog({
                   placeholder="เอกสารอ้างอิง / ลิงก์"
                   className={`${inputCls} sm:col-span-2`}
                 />
+              )}
+              {spec.fields.includes("audience") && (
+                <div className="sm:col-span-2">
+                  <AudiencePicker
+                    value={form.visibleRoles}
+                    onChange={(next) => set("visibleRoles", next)}
+                  />
+                </div>
               )}
 
               <div className="flex gap-2 sm:col-span-2">
