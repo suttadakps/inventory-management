@@ -350,6 +350,7 @@ export function SiteLog({
     }
 
     let failed = 0;
+    let why = "";
     for (let i = 0; i < picked.length; i++) {
       setSaving(`กำลังอัพโหลดไฟล์ ${i + 1}/${picked.length}…`);
       const small = await downscale(picked[i]!);
@@ -359,7 +360,7 @@ export function SiteLog({
       const up = await uploadSiteLogFileAction(fd);
       if (!up.ok) {
         failed += 1;
-        setError(up.error);
+        if (!why) why = up.error;
       }
     }
 
@@ -368,10 +369,10 @@ export function SiteLog({
     setPicked([]);
     if (fileRef.current) fileRef.current.value = "";
     setAdding(false);
+    // Keep the reason the first one failed; a bare count sends people back
+    // round the same upload without knowing what to change.
     if (failed > 0)
-      setError(
-        `บันทึกแล้ว แต่อัพโหลดไฟล์ไม่สำเร็จ ${failed} ไฟล์ — แนบใหม่ได้ที่รายการนี้`
-      );
+      setError(`บันทึกรายการแล้ว แต่ไฟล์ไม่ขึ้น ${failed} ไฟล์ — ${why}`);
     router.refresh();
   };
 

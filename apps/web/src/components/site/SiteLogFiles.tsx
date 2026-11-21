@@ -74,7 +74,8 @@ export function SiteLogFiles({
       const res = await uploadSiteLogFileAction(fd);
       if (!res.ok) {
         failed += 1;
-        setError(res.error);
+        // The first failure's reason survives; later ones would overwrite it.
+        setError((prev) => prev ?? res.error);
       }
       setBusy({ done: i + 1, total: picked.length });
     }

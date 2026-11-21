@@ -562,8 +562,16 @@ export async function uploadSiteLogFileAction(
       { buffer, contentType: file.type, name: file.name },
       user.id
     );
-  } catch {
-    return { ok: false, error: "แนบไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง" };
+  } catch (e) {
+    // Say what storage actually objected to. A silent "try again" sent
+    // someone round the same failing upload three times.
+    const why = e instanceof Error ? e.message : "";
+    return {
+      ok: false,
+      error: why
+        ? `แนบไฟล์ "${file.name}" ไม่สำเร็จ: ${why}`
+        : `แนบไฟล์ "${file.name}" ไม่สำเร็จ ลองใหม่อีกครั้ง`,
+    };
   }
 
   revalidatePath(`/site/${projectId}`);
