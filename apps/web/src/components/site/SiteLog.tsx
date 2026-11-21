@@ -49,6 +49,14 @@ const KINDS: {
   )[];
   dueLabel: string;
   ownerLabel: string;
+  /**
+   * A drawing register is a record of what is current, not a task: it has no
+   * state to move through, no date it is late against, and no day-by-day
+   * work. These switch those three off for แบบ/เอกสาร.
+   */
+  hasStatus?: boolean;
+  hasDue?: boolean;
+  hasDaily?: boolean;
 }[] = [
   {
     key: "issue",
@@ -89,6 +97,9 @@ const KINDS: {
     fields: ["revision", "approved", "ref", "audience"],
     dueLabel: "ต้องใช้ภายใน",
     ownerLabel: "ผู้จัดทำ",
+    hasStatus: false,
+    hasDue: false,
+    hasDaily: false,
   },
   {
     key: "lookahead",
@@ -279,7 +290,13 @@ export function SiteLog({
   const [saving, setSaving] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const spec = KINDS.find((k) => k.key === active)!;
+  const found = KINDS.find((k) => k.key === active)!;
+  const spec = {
+    ...found,
+    hasStatus: found.hasStatus !== false,
+    hasDue: found.hasDue !== false,
+    hasDaily: found.hasDaily !== false,
+  };
   const items = useMemo(
     () => log.filter((e) => e.kind === active),
     [log, active]
@@ -297,11 +314,15 @@ export function SiteLog({
     return m;
   }, [dailyLogs]);
 
-  const openCount = (kind: SiteLogKind) =>
-    log.filter(
+  /** Kinds without a status have nothing outstanding to count. */
+  const openCount = (kind: SiteLogKind) => {
+    const k = KINDS.find((x) => x.key === kind);
+    if (k?.hasStatus === false) return 0;
+    return log.filter(
       (e) =>
         e.kind === kind && e.status !== "resolved" && e.status !== "rejected"
     ).length;
+  };
 
   const set = <K extends keyof SiteLogFormInput>(
     k: K,
@@ -448,7 +469,7 @@ export function SiteLog({
       ) : (
         <ul className="divide-y divide-[#f0ece2]">
           {items.map((e) => {
-            const late = isLate(e);
+            const late = spec.hasDue && isLate(e);
             const label =
               STATUS_LABEL[e.kind][e.status] ?? e.status;
             return (
@@ -459,9 +480,11 @@ export function SiteLog({
                       <span className="text-body-sm font-medium text-text-primary">
                         {e.title}
                       </span>
-                      <StatusBadge tone={STATUS_TONE[e.status]}>
-                        {label}
-                      </StatusBadge>
+                      {spec.hasStatus && (
+                        <StatusBadge tone={STATUS_TONE[e.status]}>
+                          {label}
+                        </StatusBadge>
+                      )}
                       {late && <StatusBadge tone="red">เลยกำหนด</StatusBadge>}
                     </div>
 
@@ -478,7 +501,7 @@ export function SiteLog({
                           {spec.ownerLabel}: {e.ownerName}
                         </span>
                       )}
-                      {e.dueDate && (
+                      {spec.hasDue && e.dueDate && (
                         <span className={late ? "text-danger" : undefined}>
                           {spec.dueLabel} {fmt(e.dueDate)}
                         </span>
@@ -564,7 +587,7 @@ export function SiteLog({
                     )}
 
                     {/* An approval is answered, not worked on day by day. */}
-                    {e.kind !== "approval" && (
+                    {spec.hasDaily && e.kind !== "approval" && (
                       <SiteDailyLogs
                         projectId={projectId}
                         target={{ entryId: e.id }}
@@ -616,7 +639,8 @@ export function SiteLog({
                 </div>
 
                 {/* Answering: the one write a client role has. */}
-                {(canEdit || canAnswer) &&
+                {spec.hasStatus &&
+                  (canEdit || canAnswer) &&
                   e.status !== "resolved" &&
                   e.status !== "rejected" && (
                     <div className="mt-2">
@@ -747,15 +771,17 @@ export function SiteLog({
                 placeholder={spec.ownerLabel}
                 className={inputCls}
               />
-              <label className="flex items-center gap-2 text-caption text-text-secondary">
-                {spec.dueLabel}
-                <input
-                  type="date"
-                  value={form.dueDate}
-                  onChange={(e) => set("dueDate", e.target.value)}
-                  className={inputCls}
-                />
-              </label>
+              {spec.hasDue && (
+                <label className="flex items-center gap-2 text-caption text-text-secondary">
+                  {spec.dueLabel}
+                  <input
+                    type="date"
+                    value={form.dueDate}
+                    onChange={(e) => set("dueDate", e.target.value)}
+                    className={inputCls}
+                  />
+                </label>
+              )}
               <select
                 value={form.milestoneId}
                 onChange={(e) => set("milestoneId", e.target.value)}
