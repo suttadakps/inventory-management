@@ -12,6 +12,7 @@ import {
 import { downscale } from "@/lib/site/downscale";
 import type { DailyLogTarget, SiteDailyLog } from "@/lib/site/repository";
 import { UndoToast } from "@/components/site/UndoToast";
+import { Linkify } from "@/components/site/Linkify";
 
 const dayFmt = new Intl.DateTimeFormat("th-TH", {
   weekday: "short",
@@ -166,7 +167,7 @@ export function SiteDailyLogs({
                   </div>
                   {log.note && (
                     <p className="mt-0.5 whitespace-pre-line text-caption leading-snug text-text-secondary">
-                      {log.note}
+                      <Linkify text={log.note} />
                     </p>
                   )}
                   {log.authorName && (

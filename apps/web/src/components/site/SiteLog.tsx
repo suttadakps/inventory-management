@@ -25,6 +25,7 @@ import { SignaturePad } from "@/components/site/SignaturePad";
 import { SiteLogFiles } from "@/components/site/SiteLogFiles";
 import { UndoToast } from "@/components/site/UndoToast";
 import { SiteDailyLogs } from "@/components/site/SiteDailyLogs";
+import { Linkify } from "@/components/site/Linkify";
 
 /**
  * The six lists a site update has to carry besides the milestones. They share
@@ -490,8 +491,8 @@ export function SiteLog({
                     </div>
 
                     {e.detail && (
-                      <p className="mt-0.5 text-caption leading-snug text-text-secondary">
-                        {e.detail}
+                      <p className="mt-0.5 whitespace-pre-line text-caption leading-snug text-text-secondary">
+                        <Linkify text={e.detail} />
                       </p>
                     )}
 
@@ -528,7 +529,11 @@ export function SiteLog({
                           เข้าจริง {fmt(e.arrivedAt)}
                         </span>
                       )}
-                      {e.refDoc && <span>อ้างอิง: {e.refDoc}</span>}
+                      {e.refDoc && (
+                        <span className="min-w-0">
+                          อ้างอิง: <Linkify text={e.refDoc} />
+                        </span>
+                      )}
                     </div>
 
                     <SiteLogFiles
