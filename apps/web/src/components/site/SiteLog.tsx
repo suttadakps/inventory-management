@@ -257,6 +257,7 @@ export function SiteLog({
   canEdit,
   canAnswer,
   canSeeCost,
+  canSetAudience,
   myName,
   myId,
 }: {
@@ -268,6 +269,11 @@ export function SiteLog({
   canEdit: boolean;
   canAnswer: boolean;
   canSeeCost: boolean;
+  /**
+   * Owner only. Gates the audience control *and* the line showing it — who
+   * a document is kept from is itself not for everyone to read.
+   */
+  canSetAudience: boolean;
   /** Prefilled as the name credited with an approval. */
   myName: string;
   /** Decides which attachments the viewer may remove. */
@@ -544,9 +550,9 @@ export function SiteLog({
                       myId={myId}
                     />
 
-                    {spec.fields.includes("audience") && (
+                    {spec.fields.includes("audience") && canSetAudience && (
                       <div className="mt-1.5">
-                        {editingAudience === e.id && canEdit ? (
+                        {editingAudience === e.id ? (
                           <div className="rounded-lg border border-[#ece7db] p-2.5">
                             <AudiencePicker
                               value={audienceDraft}
@@ -575,18 +581,16 @@ export function SiteLog({
                             <span className="text-text-primary">
                               {audienceLabel(e.visibleRoles)}
                             </span>
-                            {canEdit && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingAudience(e.id);
-                                  setAudienceDraft(e.visibleRoles);
-                                }}
-                                className="ml-2 font-semibold text-primary-700"
-                              >
-                                เปลี่ยน
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingAudience(e.id);
+                                setAudienceDraft(e.visibleRoles);
+                              }}
+                              className="ml-2 font-semibold text-primary-700"
+                            >
+                              เปลี่ยน
+                            </button>
                           </p>
                         )}
                       </div>
@@ -879,7 +883,7 @@ export function SiteLog({
                   className={`${inputCls} sm:col-span-2`}
                 />
               )}
-              {spec.fields.includes("audience") && (
+              {spec.fields.includes("audience") && canSetAudience && (
                 <div className="sm:col-span-2">
                   <AudiencePicker
                     value={form.visibleRoles}

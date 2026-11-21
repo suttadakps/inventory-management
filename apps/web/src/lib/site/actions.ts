@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { requireUser, type CurrentUser } from "@/lib/auth/session";
 import { canSeeMoney, isRole } from "@/lib/auth/roles";
-import { canAnswerApproval, canUpdateSite } from "./permissions";
+import { canAnswerApproval, canSetVisibility, canUpdateSite } from "./permissions";
 import * as repo from "./repository";
 
 export type SiteResult = { ok: true } | { ok: false; error: string };
@@ -373,7 +373,11 @@ export async function addSiteLogAction(
       orderedAt: input.orderedAt || null,
       etaAt: input.etaAt || null,
       arrivedAt: input.arrivedAt || null,
-      visibleRoles: cleanRoles(input.visibleRoles),
+      // Anyone else filing a document leaves it open to the project; only
+      // the owner narrows it, and only from the entry itself.
+      visibleRoles: canSetVisibility(auth.user.role)
+        ? cleanRoles(input.visibleRoles)
+        : [],
     },
     auth.user.id
   );
@@ -381,7 +385,7 @@ export async function addSiteLogAction(
   return { ok: true, entryId };
 }
 
-/** Changing who may see an entry is a back-office decision, not a portal one. */
+/** Only the owner decides who may read a document. */
 export async function setSiteLogVisibilityAction(
   entryId: string,
   roles: string[]
@@ -390,6 +394,8 @@ export async function setSiteLogVisibilityAction(
   if (!projectId) return { ok: false, error: "ไม่พบรายการนี้" };
   const auth = await authorize(projectId);
   if (!auth.ok) return auth;
+  if (!canSetVisibility(auth.user.role))
+    return { ok: false, error: "ไม่มีสิทธิ์ตั้งผู้มีสิทธิ์มองเห็น" };
 
   await repo.setSiteLogVisibility(entryId, cleanRoles(roles));
   revalidatePath(`/site/${projectId}`);

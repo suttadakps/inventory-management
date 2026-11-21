@@ -5,7 +5,11 @@ import type { ProjectStatus } from "@artiverges/database";
 
 import { requireUser } from "@/lib/auth/session";
 import { countSiteProjects, getSiteProject } from "@/lib/site/repository";
-import { canAnswerApproval, canUpdateSite } from "@/lib/site/permissions";
+import {
+  canAnswerApproval,
+  canSetVisibility,
+  canUpdateSite,
+} from "@/lib/site/permissions";
 import { canSeeMoney } from "@/lib/auth/roles";
 import { STATUS_TH } from "@/lib/projects/statusLabels";
 import { ContentCard } from "@/components/ui/ContentCard";
@@ -148,6 +152,7 @@ export default async function SiteProjectPage({
               canEdit={canEdit}
               canAnswer={canAnswer}
               canSeeCost={canSeeCost}
+              canSetAudience={canSetVisibility(user.role)}
               myName={myName}
               myId={myId}
             />

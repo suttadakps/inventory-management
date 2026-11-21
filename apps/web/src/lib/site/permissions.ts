@@ -31,3 +31,16 @@ const APPROVERS: readonly Role[] = [
 export function canAnswerApproval(role: Role): boolean {
   return APPROVERS.includes(role);
 }
+
+/**
+ * Who may set, or even see, which roles a document is shown to.
+ *
+ * Deliberately narrower than canUpdateSite: a site engineer files drawings
+ * but does not decide who in the company and on the client's side may read
+ * one. Keeping the audience itself hidden matters as much as the control —
+ * a line reading "เห็นได้: วิศวกรหน้างาน" tells everyone else that
+ * something is being kept from them.
+ */
+export function canSetVisibility(role: Role): boolean {
+  return role === "owner";
+}
