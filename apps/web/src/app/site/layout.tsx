@@ -43,7 +43,7 @@ export default async function SiteLayout({
           />
         )}
         <header className="border-b border-[#e7e1d5] bg-white">
-          <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="mx-auto flex w-full max-w-[1800px] items-center justify-between gap-3 px-4 py-3 sm:px-6 xl:px-10">
             <div className="flex min-w-0 items-center gap-2.5">
               {isStaff && <MobileMenuButton always />}
               <Link href="/site" className="flex min-w-0 items-center">
@@ -85,7 +85,9 @@ export default async function SiteLayout({
           </div>
         </header>
 
-        <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6">{children}</main>
+        <main className="mx-auto w-full max-w-[1800px] px-4 py-6 sm:px-6 xl:px-10">
+          {children}
+        </main>
       </div>
     </MobileSidebarProvider>
   );

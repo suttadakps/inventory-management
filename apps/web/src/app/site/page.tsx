@@ -28,7 +28,7 @@ export default async function SiteHomePage() {
           ยังไม่มีโปรเจคที่ได้รับมอบหมาย
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {projects.map((p) => {
             const st = STATUS_TH[p.status as ProjectStatus] ?? {
               label: p.status,

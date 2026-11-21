@@ -109,49 +109,55 @@ export default async function SiteProjectPage({
         </div>
       </ContentCard>
 
-      <ContentCard className="p-5">
-        <h2 className="mb-3 text-body font-semibold text-text-primary">
-          ขั้นตอนการดำเนินงาน
-        </h2>
-        <SiteMilestones
-          projectId={project.id}
-          milestones={project.milestones}
-          log={project.log}
-          dailyLogs={project.dailyLogs}
-          canEdit={canEdit}
-          canAnswer={canAnswer}
-          myName={myName}
-          myId={myId}
-        />
-      </ContentCard>
+      {/* Two columns from xl up: the steps are the long read, and the log and
+          gallery sit beside them instead of pushing them off the screen. */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <ContentCard className="p-5 xl:col-span-7">
+          <h2 className="mb-3 text-body font-semibold text-text-primary">
+            ขั้นตอนการดำเนินงาน
+          </h2>
+          <SiteMilestones
+            projectId={project.id}
+            milestones={project.milestones}
+            log={project.log}
+            dailyLogs={project.dailyLogs}
+            canEdit={canEdit}
+            canAnswer={canAnswer}
+            myName={myName}
+            myId={myId}
+          />
+        </ContentCard>
 
-      <ContentCard className="p-5">
-        <h2 className="mb-3 text-body font-semibold text-text-primary">
-          บันทึกหน้างาน
-        </h2>
-        <SiteLog
-          projectId={project.id}
-          log={project.log}
-          dailyLogs={project.dailyLogs}
-          milestones={project.milestones}
-          canEdit={canEdit}
-          canAnswer={canAnswer}
-          canSeeCost={canSeeCost}
-          myName={myName}
-          myId={myId}
-        />
-      </ContentCard>
+        <div className="space-y-5 xl:col-span-5">
+          <ContentCard className="p-5">
+            <h2 className="mb-3 text-body font-semibold text-text-primary">
+              บันทึกหน้างาน
+            </h2>
+            <SiteLog
+              projectId={project.id}
+              log={project.log}
+              dailyLogs={project.dailyLogs}
+              milestones={project.milestones}
+              canEdit={canEdit}
+              canAnswer={canAnswer}
+              canSeeCost={canSeeCost}
+              myName={myName}
+              myId={myId}
+            />
+          </ContentCard>
 
-      <ContentCard className="p-5">
-        <h2 className="mb-3 text-body font-semibold text-text-primary">
-          รูปภาพหน้างาน
-        </h2>
-        <SitePhotos
-          projectId={project.id}
-          photos={project.photos}
-          canEdit={canEdit}
-        />
-      </ContentCard>
+          <ContentCard className="p-5">
+            <h2 className="mb-3 text-body font-semibold text-text-primary">
+              รูปภาพหน้างาน
+            </h2>
+            <SitePhotos
+              projectId={project.id}
+              photos={project.photos}
+              canEdit={canEdit}
+            />
+          </ContentCard>
+        </div>
+      </div>
     </div>
   );
 }
