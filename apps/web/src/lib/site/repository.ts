@@ -21,7 +21,16 @@ const BUCKET = "site-photos";
 /** The projects a portal user is attached to — assignment, or their client record. */
 function scopeWhere(user: CurrentUser) {
   if (canViewAllProjects(user.role)) return {};
-  if (user.role === "client") return { client: { portalUserId: user.id } };
+  // Either route counts. The users screen offers a project picker for every
+  // role, so a client assigned to a project there has to see it whether or
+  // not anyone also linked them to the client record.
+  if (user.role === "client")
+    return {
+      OR: [
+        { client: { portalUserId: user.id } },
+        { members: { some: { userId: user.id } } },
+      ],
+    };
   return {
     OR: [{ managerId: user.id }, { members: { some: { userId: user.id } } }],
   };
