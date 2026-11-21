@@ -184,18 +184,6 @@ export function SiteMilestones({
     return m;
   }, [dailyLogs]);
 
-  const notesByEntry = useMemo(() => {
-    const m = new Map<string, SiteDailyLog[]>();
-    for (const n of dailyLogs) {
-      const key = n.entryId;
-      if (!key) continue;
-      const list = m.get(key);
-      if (list) list.push(n);
-      else m.set(key, [n]);
-    }
-    return m;
-  }, [dailyLogs]);
-
   const openProgress = (m: SiteMilestone) => {
     setOpenStep(m.id);
     setProg({
@@ -506,14 +494,6 @@ export function SiteMilestones({
                                 canAttach={canEdit || canAnswer}
                                 canDeleteAny={canEdit}
                                 myId={myId}
-                              />
-
-                              <SiteDailyLogs
-                                projectId={projectId}
-                                target={{ entryId: a.id }}
-                                logs={notesByEntry.get(a.id) ?? []}
-                                canEdit={canEdit}
-                                compact
                               />
 
                               {decided(a.status) && (

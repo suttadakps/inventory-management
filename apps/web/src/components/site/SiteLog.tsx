@@ -390,13 +390,16 @@ export function SiteLog({
                       myId={myId}
                     />
 
-                    <SiteDailyLogs
-                      projectId={projectId}
-                      target={{ entryId: e.id }}
-                      logs={notesByEntry.get(e.id) ?? []}
-                      canEdit={canEdit}
-                      compact
-                    />
+                    {/* An approval is answered, not worked on day by day. */}
+                    {e.kind !== "approval" && (
+                      <SiteDailyLogs
+                        projectId={projectId}
+                        target={{ entryId: e.id }}
+                        logs={notesByEntry.get(e.id) ?? []}
+                        canEdit={canEdit}
+                        compact
+                      />
+                    )}
 
                     {(e.responseNote ||
                       e.approverName ||
