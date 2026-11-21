@@ -132,6 +132,7 @@ export default async function SiteProjectPage({
         <SiteLog
           projectId={project.id}
           log={project.log}
+          dailyLogs={project.dailyLogs}
           milestones={project.milestones}
           canEdit={canEdit}
           canAnswer={canAnswer}

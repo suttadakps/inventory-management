@@ -175,9 +175,23 @@ export function SiteMilestones({
   const notesByStep = useMemo(() => {
     const m = new Map<string, SiteDailyLog[]>();
     for (const n of dailyLogs) {
-      const list = m.get(n.milestoneId);
+      const key = n.milestoneId;
+      if (!key) continue;
+      const list = m.get(key);
       if (list) list.push(n);
-      else m.set(n.milestoneId, [n]);
+      else m.set(key, [n]);
+    }
+    return m;
+  }, [dailyLogs]);
+
+  const notesByEntry = useMemo(() => {
+    const m = new Map<string, SiteDailyLog[]>();
+    for (const n of dailyLogs) {
+      const key = n.entryId;
+      if (!key) continue;
+      const list = m.get(key);
+      if (list) list.push(n);
+      else m.set(key, [n]);
     }
     return m;
   }, [dailyLogs]);
@@ -435,7 +449,7 @@ export function SiteMilestones({
 
                 <SiteDailyLogs
                   projectId={projectId}
-                  milestoneId={m.id}
+                  target={{ milestoneId: m.id }}
                   logs={notesByStep.get(m.id) ?? []}
                   canEdit={canEdit}
                 />
@@ -492,6 +506,14 @@ export function SiteMilestones({
                                 canAttach={canEdit || canAnswer}
                                 canDeleteAny={canEdit}
                                 myId={myId}
+                              />
+
+                              <SiteDailyLogs
+                                projectId={projectId}
+                                target={{ entryId: a.id }}
+                                logs={notesByEntry.get(a.id) ?? []}
+                                canEdit={canEdit}
+                                compact
                               />
 
                               {decided(a.status) && (

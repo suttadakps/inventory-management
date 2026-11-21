@@ -214,12 +214,15 @@ export async function setMilestoneInspectionAction(
  */
 export async function addDailyLogAction(
   projectId: string,
-  milestoneId: string,
+  target: repo.DailyLogTarget,
   workDate: string,
   note: string
 ): Promise<{ ok: true; logId: string } | { ok: false; error: string }> {
   const auth = await authorize(projectId);
   if (!auth.ok) return auth;
+
+  if (!target.milestoneId && !target.entryId)
+    return { ok: false, error: "ไม่รู้ว่าจะบันทึกไว้ที่ไหน" };
 
   const day = workDate || new Date().toISOString().slice(0, 10);
   if (Number.isNaN(new Date(`${day}T00:00:00`).getTime()))
@@ -227,7 +230,7 @@ export async function addDailyLogAction(
 
   const logId = await repo.addDailyLog(
     projectId,
-    milestoneId,
+    target,
     day,
     note.trim() || null,
     auth.user.id

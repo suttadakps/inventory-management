@@ -91,15 +91,25 @@ export type SitePhoto = {
   uploaderName: string | null;
 };
 
-/** One day's work on one step, with the photos taken that day. */
+/**
+ * One day's work on one thing, with the photos taken that day. It hangs off
+ * either a step or a site-log entry, so every list on the page records a
+ * day the same way.
+ */
 export type SiteDailyLog = {
   id: string;
-  milestoneId: string;
+  milestoneId: string | null;
+  entryId: string | null;
   workDate: string;
   note: string | null;
   authorName: string | null;
   photos: { id: string; url: string }[];
 };
+
+/** What a daily note is filed against — exactly one of the two. */
+export type DailyLogTarget =
+  | { milestoneId: string; entryId?: undefined }
+  | { entryId: string; milestoneId?: undefined };
 
 export type SiteProjectDetail = {
   id: string;
@@ -224,6 +234,7 @@ export async function listDailyLogs(
     select: {
       id: true,
       milestoneId: true,
+      entryId: true,
       workDate: true,
       note: true,
       createdBy: { select: { fullName: true, email: true } },
@@ -238,6 +249,7 @@ export async function listDailyLogs(
   return rows.map((r) => ({
     id: r.id,
     milestoneId: r.milestoneId,
+    entryId: r.entryId,
     workDate: r.workDate.toISOString().slice(0, 10),
     note: r.note,
     authorName: r.createdBy?.fullName ?? r.createdBy?.email ?? null,
@@ -247,7 +259,7 @@ export async function listDailyLogs(
 
 export async function addDailyLog(
   projectId: string,
-  milestoneId: string,
+  target: DailyLogTarget,
   workDate: string,
   note: string | null,
   actorId: string
@@ -255,7 +267,8 @@ export async function addDailyLog(
   const row = await prisma.siteDailyLog.create({
     data: {
       projectId,
-      milestoneId,
+      milestoneId: target.milestoneId ?? null,
+      entryId: target.entryId ?? null,
       workDate: new Date(`${workDate}T00:00:00`),
       note,
       createdById: actorId,
@@ -296,7 +309,7 @@ export async function restoreDailyLog(logId: string): Promise<void> {
 export async function addDailyLogPhoto(
   projectId: string,
   logId: string,
-  milestoneId: string,
+  milestoneId: string | null,
   workDate: Date,
   file: { buffer: Buffer; contentType: string },
   actorId: string
@@ -327,7 +340,7 @@ export async function addDailyLogPhoto(
 /** Where to file a photo: the note's project, step and date in one read. */
 export async function dailyLogTarget(logId: string): Promise<{
   projectId: string;
-  milestoneId: string;
+  milestoneId: string | null;
   workDate: Date;
 } | null> {
   const row = await prisma.siteDailyLog.findUnique({

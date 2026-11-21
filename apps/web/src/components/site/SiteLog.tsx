@@ -11,6 +11,7 @@ import {
   type SiteLogFormInput,
 } from "@/lib/site/actions";
 import type {
+  SiteDailyLog,
   SiteLogItem,
   SiteLogKind,
   SiteLogStatus,
@@ -20,6 +21,7 @@ import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 import { SignaturePad } from "@/components/site/SignaturePad";
 import { SiteLogFiles } from "@/components/site/SiteLogFiles";
 import { UndoToast } from "@/components/site/UndoToast";
+import { SiteDailyLogs } from "@/components/site/SiteDailyLogs";
 
 /**
  * The six lists a site update has to carry besides the milestones. They share
@@ -157,6 +159,7 @@ function isLate(item: SiteLogItem): boolean {
 export function SiteLog({
   projectId,
   log,
+  dailyLogs,
   milestones,
   canEdit,
   canAnswer,
@@ -166,6 +169,8 @@ export function SiteLog({
 }: {
   projectId: string;
   log: SiteLogItem[];
+  /** The project's daily notes; each entry picks out its own. */
+  dailyLogs: SiteDailyLog[];
   milestones: SiteMilestone[];
   canEdit: boolean;
   canAnswer: boolean;
@@ -193,6 +198,18 @@ export function SiteLog({
     () => log.filter((e) => e.kind === active),
     [log, active]
   );
+
+  const notesByEntry = useMemo(() => {
+    const m = new Map<string, SiteDailyLog[]>();
+    for (const n of dailyLogs) {
+      const key = n.entryId;
+      if (!key) continue;
+      const list = m.get(key);
+      if (list) list.push(n);
+      else m.set(key, [n]);
+    }
+    return m;
+  }, [dailyLogs]);
 
   const openCount = (kind: SiteLogKind) =>
     log.filter(
@@ -371,6 +388,14 @@ export function SiteLog({
                       canAttach={canEdit || canAnswer}
                       canDeleteAny={canEdit}
                       myId={myId}
+                    />
+
+                    <SiteDailyLogs
+                      projectId={projectId}
+                      target={{ entryId: e.id }}
+                      logs={notesByEntry.get(e.id) ?? []}
+                      canEdit={canEdit}
+                      compact
                     />
 
                     {(e.responseNote ||

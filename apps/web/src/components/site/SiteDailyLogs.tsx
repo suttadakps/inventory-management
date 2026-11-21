@@ -10,7 +10,7 @@ import {
   uploadDailyLogPhotoAction,
 } from "@/lib/site/actions";
 import { downscale } from "@/lib/site/downscale";
-import type { SiteDailyLog } from "@/lib/site/repository";
+import type { DailyLogTarget, SiteDailyLog } from "@/lib/site/repository";
 import { UndoToast } from "@/components/site/UndoToast";
 
 const dayFmt = new Intl.DateTimeFormat("th-TH", {
@@ -30,8 +30,10 @@ const field =
   "h-11 w-full rounded-lg border border-[#e2ddd0] bg-white px-3 text-body-sm text-text-primary focus:border-primary-600 focus:outline-none sm:h-10";
 
 /**
- * The day-by-day diary for one step: what was done on a date, and the photos
- * of it. The milestone answers "where are we"; this answers "what happened".
+ * The day-by-day diary for one step or one log entry: what was done on a
+ * date, and the photos of it. The step or entry says what is being tracked;
+ * this says what happened to it. Every list on the page uses this same block
+ * so a day is recorded the same way wherever you are.
  *
  * Photos land in the project's own photo table with the note's date as their
  * taken-at, so they appear both here and in the gallery rather than being
@@ -39,14 +41,17 @@ const field =
  */
 export function SiteDailyLogs({
   projectId,
-  milestoneId,
+  target,
   logs,
   canEdit,
+  compact = false,
 }: {
   projectId: string;
-  milestoneId: string;
+  target: DailyLogTarget;
   logs: SiteDailyLog[];
   canEdit: boolean;
+  /** Tighter styling for the nested use inside a log entry's card. */
+  compact?: boolean;
 }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -75,12 +80,7 @@ export function SiteDailyLogs({
     setError(null);
     setBusy("กำลังบันทึก…");
 
-    const created = await addDailyLogAction(
-      projectId,
-      milestoneId,
-      workDate,
-      note
-    );
+    const created = await addDailyLogAction(projectId, target, workDate, note);
     if (!created.ok) {
       setError(created.error);
       setBusy(null);
@@ -130,7 +130,13 @@ export function SiteDailyLogs({
   if (!canEdit && logs.length === 0) return null;
 
   return (
-    <div className="mt-2.5 rounded-lg bg-[#faf8f3] p-2.5">
+    <div
+      className={
+        compact
+          ? "mt-2 rounded-lg border border-[#ece7db] p-2"
+          : "mt-2.5 rounded-lg bg-[#faf8f3] p-2.5"
+      }
+    >
       <div className="flex items-center justify-between">
         <span className="text-caption font-semibold text-text-primary">
           บันทึกงานประจำวัน

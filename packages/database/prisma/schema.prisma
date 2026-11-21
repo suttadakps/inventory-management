@@ -961,12 +961,14 @@ model Photo {
   @@map("photos")
 }
 
-/// One day's work on one step: what was done, and the photos of it. The
-/// milestone answers "where are we"; this answers "what happened".
+/// One day's work on one thing: what was done, and the photos of it. The
+/// step or the log entry says what is being tracked; this says what happened
+/// to it on a given day. Exactly one of milestoneId / entryId is set.
 model SiteDailyLog {
   id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   projectId   String    @map("project_id") @db.Uuid
-  milestoneId String    @map("milestone_id") @db.Uuid
+  milestoneId String?   @map("milestone_id") @db.Uuid
+  entryId     String?   @map("entry_id") @db.Uuid
   workDate    DateTime  @map("work_date") @db.Date
   note        String?
   createdById String?   @map("created_by") @db.Uuid
@@ -974,12 +976,14 @@ model SiteDailyLog {
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  milestone   Task      @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
-  createdBy   User?     @relation("SiteDailyLogAuthor", fields: [createdById], references: [id])
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  milestone   Task?         @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  entry       SiteLogEntry? @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  createdBy   User?         @relation("SiteDailyLogAuthor", fields: [createdById], references: [id])
   photos      Photo[]
 
   @@index([milestoneId, workDate])
+  @@index([entryId, workDate])
   @@map("site_daily_logs")
 }
 
@@ -1175,6 +1179,7 @@ model SiteLogEntry {
   createdBy    User?         @relation("SiteLogAuthor", fields: [createdById], references: [id])
   respondedBy  User?         @relation("SiteLogResponder", fields: [respondedById], references: [id])
   attachments  SiteLogAttachment[]
+  dailyLogs    SiteDailyLog[]
 
   @@index([projectId, kind])
   @@index([milestoneId])
