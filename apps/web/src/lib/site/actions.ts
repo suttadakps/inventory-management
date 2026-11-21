@@ -335,10 +335,11 @@ function cleanRoles(roles: string[]): string[] {
   return picked.length === 4 ? [] : picked;
 }
 
+/** Returns the new entry's id so the form can push its files up next. */
 export async function addSiteLogAction(
   projectId: string,
   input: SiteLogFormInput
-): Promise<SiteResult> {
+): Promise<{ ok: true; entryId: string } | { ok: false; error: string }> {
   const auth = await authorize(projectId);
   if (!auth.ok) return auth;
 
@@ -354,7 +355,7 @@ export async function addSiteLogAction(
     return Number.isFinite(n) ? n : null;
   };
 
-  await repo.addSiteLogEntry(
+  const entryId = await repo.addSiteLogEntry(
     projectId,
     {
       kind: input.kind,
@@ -377,7 +378,7 @@ export async function addSiteLogAction(
     auth.user.id
   );
   revalidatePath(`/site/${projectId}`);
-  return { ok: true };
+  return { ok: true, entryId };
 }
 
 /** Changing who may see an entry is a back-office decision, not a portal one. */

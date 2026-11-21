@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import {
@@ -9,8 +9,10 @@ import {
   restoreSiteLogAction,
   setSiteLogStatusAction,
   setSiteLogVisibilityAction,
+  uploadSiteLogFileAction,
   type SiteLogFormInput,
 } from "@/lib/site/actions";
+import { downscale } from "@/lib/site/downscale";
 import type {
   SiteDailyLog,
   SiteLogItem,
@@ -273,6 +275,9 @@ export function SiteLog({
   const [undo, setUndo] = useState<{ id: string; title: string } | null>(null);
   const [editingAudience, setEditingAudience] = useState<string | null>(null);
   const [audienceDraft, setAudienceDraft] = useState<string[]>([]);
+  const [picked, setPicked] = useState<File[]>([]);
+  const [saving, setSaving] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const spec = KINDS.find((k) => k.key === active)!;
   const items = useMemo(
@@ -303,20 +308,50 @@ export function SiteLog({
     v: SiteLogFormInput[K]
   ) => setForm((f) => ({ ...f, [k]: v }));
 
-  const submit = () => {
+  /**
+   * Saves the entry, then pushes its files up one request at a time: a set
+   * of them together would clear the serverless body limit, and the entry
+   * itself should survive a file that fails.
+   */
+  const submit = async () => {
     if (!form.title.trim()) {
       setError("กรุณากรอกหัวข้อ");
       return;
     }
     setError(null);
-    startTransition(async () => {
-      const res = await addSiteLogAction(projectId, { ...form, kind: active });
-      if (res.ok) {
-        setForm(EMPTY);
-        setAdding(false);
-        router.refresh();
-      } else setError(res.error);
-    });
+    setSaving("กำลังบันทึก…");
+
+    const res = await addSiteLogAction(projectId, { ...form, kind: active });
+    if (!res.ok) {
+      setError(res.error);
+      setSaving(null);
+      return;
+    }
+
+    let failed = 0;
+    for (let i = 0; i < picked.length; i++) {
+      setSaving(`กำลังอัพโหลดไฟล์ ${i + 1}/${picked.length}…`);
+      const small = await downscale(picked[i]!);
+      const fd = new FormData();
+      fd.set("entryId", res.entryId);
+      fd.set("file", small);
+      const up = await uploadSiteLogFileAction(fd);
+      if (!up.ok) {
+        failed += 1;
+        setError(up.error);
+      }
+    }
+
+    setSaving(null);
+    setForm(EMPTY);
+    setPicked([]);
+    if (fileRef.current) fileRef.current.value = "";
+    setAdding(false);
+    if (failed > 0)
+      setError(
+        `บันทึกแล้ว แต่อัพโหลดไฟล์ไม่สำเร็จ ${failed} ไฟล์ — แนบใหม่ได้ที่รายการนี้`
+      );
+    router.refresh();
   };
 
   const resetAnswer = () => {
@@ -821,19 +856,43 @@ export function SiteLog({
                 </div>
               )}
 
+              <div className="sm:col-span-2">
+                <p className="text-caption text-text-secondary">
+                  แนบไฟล์ (เลือกได้หลายไฟล์ — รูป, PDF, Word, Excel)
+                </p>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  multiple
+                  accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx"
+                  disabled={saving !== null}
+                  onChange={(e) => setPicked(Array.from(e.target.files ?? []))}
+                  className="mt-1 block w-full text-body-sm text-text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-[#ece9e2] file:px-3 file:py-2 file:text-body-sm file:font-medium file:text-text-primary"
+                />
+                {picked.length > 0 && (
+                  <p className="mt-1 text-caption text-text-secondary">
+                    เลือกไว้ {picked.length} ไฟล์
+                  </p>
+                )}
+              </div>
+
               <div className="flex gap-2 sm:col-span-2">
                 <button
                   type="button"
                   onClick={submit}
-                  className="inline-flex h-10 items-center rounded-md bg-primary-700 px-4 text-body-sm font-medium text-white hover:bg-primary-600"
+                  disabled={saving !== null}
+                  className="inline-flex h-10 items-center rounded-md bg-primary-700 px-4 text-body-sm font-medium text-white hover:bg-primary-600 disabled:opacity-60"
                 >
-                  บันทึก
+                  {saving ?? "บันทึก"}
                 </button>
                 <button
                   type="button"
+                  disabled={saving !== null}
                   onClick={() => {
                     setAdding(false);
                     setForm(EMPTY);
+                    setPicked([]);
+                    if (fileRef.current) fileRef.current.value = "";
                     setError(null);
                   }}
                   className="inline-flex h-10 items-center px-3 text-body-sm text-text-secondary"

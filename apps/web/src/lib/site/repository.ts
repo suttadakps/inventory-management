@@ -745,12 +745,14 @@ export type SiteLogInput = {
   visibleRoles: string[];
 };
 
+/** Returns the new entry's id so the caller can attach files to it. */
 export async function addSiteLogEntry(
   projectId: string,
   input: SiteLogInput,
   actorId: string
-): Promise<void> {
-  await prisma.siteLogEntry.create({
+): Promise<string> {
+  const row = await prisma.siteLogEntry.create({
+    select: { id: true },
     data: {
       projectId,
       kind: input.kind,
@@ -771,6 +773,7 @@ export async function addSiteLogEntry(
       createdById: actorId,
     },
   });
+  return row.id;
 }
 
 export async function setSiteLogVisibility(
