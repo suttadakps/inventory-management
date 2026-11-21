@@ -579,6 +579,7 @@ export type SiteLogStatus =
 
 export type SiteLogFile = {
   id: string;
+  /** Our own route, not the storage URL — see app/api/site-files. */
   url: string;
   name: string;
   contentType: string | null;
@@ -716,7 +717,7 @@ export async function listSiteLog(
     visibleRoles: r.visibleRoles,
     files: r.attachments.map((f) => ({
       id: f.id,
-      url: f.fileUrl,
+      url: `/api/site-files/${f.id}`,
       name: f.fileName,
       contentType: f.contentType,
       sizeBytes: f.sizeBytes,
@@ -899,6 +900,64 @@ export async function siteLogFileOwner(
   });
   if (!f) return null;
   return { projectId: f.entry.projectId, uploadedById: f.uploadedById };
+}
+
+export type SiteLogFileForRead = {
+  projectId: string;
+  storagePath: string;
+  fileName: string;
+  contentType: string;
+  visibleRoles: string[];
+};
+
+/** Everything the download route needs to authorize and serve one file. */
+export async function siteLogFileForRead(
+  fileId: string
+): Promise<SiteLogFileForRead | null> {
+  const f = await prisma.siteLogAttachment.findFirst({
+    where: { id: fileId, deletedAt: null },
+    select: {
+      fileUrl: true,
+      fileName: true,
+      contentType: true,
+      entry: {
+        select: { projectId: true, visibleRoles: true, deletedAt: true },
+      },
+    },
+  });
+  if (!f || f.entry.deletedAt) return null;
+
+  // The row holds the public URL; the storage key is whatever follows the
+  // bucket name in it.
+  const marker = `/object/public/${BUCKET}/`;
+  const at = f.fileUrl.indexOf(marker);
+  if (at === -1) return null;
+
+  return {
+    projectId: f.entry.projectId,
+    storagePath: decodeURIComponent(f.fileUrl.slice(at + marker.length)),
+    fileName: f.fileName,
+    contentType: f.contentType ?? "application/octet-stream",
+    visibleRoles: f.entry.visibleRoles,
+  };
+}
+
+/** Reads the bytes back out of storage for the download route. */
+export async function readSiteLogFile(
+  storagePath: string
+): Promise<ArrayBuffer | null> {
+  const supabase = createSupabaseServiceRoleClient();
+  const { data, error } = await supabase.storage
+    .from(BUCKET)
+    .download(storagePath);
+  if (error || !data) return null;
+  return data.arrayBuffer();
+}
+
+/** True when this viewer is allowed to see an entry with these roles. */
+export function roleMaySee(role: Role, visibleRoles: string[]): boolean {
+  if (ALWAYS_SEES.includes(role)) return true;
+  return visibleRoles.length === 0 || visibleRoles.includes(role);
 }
 
 export async function deleteSiteLogFile(fileId: string): Promise<void> {

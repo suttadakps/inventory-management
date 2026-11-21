@@ -127,6 +127,16 @@ export function SiteLogFiles({
                   </span>
                 )}
               </a>
+              {/* A second way in, for anywhere a new tab does not open —
+                  an in-app browser, or a viewer that cannot show the type. */}
+              <a
+                href={`${f.url}?download`}
+                aria-label={`ดาวน์โหลด ${f.name}`}
+                title="ดาวน์โหลด"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-text-secondary active:bg-[#ece9e2]"
+              >
+                ⤓
+              </a>
               {(canDeleteAny || f.uploadedById === myId) && (
                 <button
                   type="button"
