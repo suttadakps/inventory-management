@@ -295,6 +295,29 @@ export async function addDailyLog(
   return row.id;
 }
 
+/**
+ * Edits a note in place. The photos filed under it were given its date as
+ * their taken-at, so they move with it — otherwise correcting the day here
+ * would leave them filed under the old one in the gallery.
+ */
+export async function updateDailyLog(
+  logId: string,
+  workDate: string,
+  note: string | null
+): Promise<string> {
+  const day = new Date(`${workDate}T00:00:00`);
+  const row = await prisma.siteDailyLog.update({
+    where: { id: logId },
+    data: { workDate: day, note },
+    select: { projectId: true },
+  });
+  await prisma.photo.updateMany({
+    where: { dailyLogId: logId, deletedAt: null },
+    data: { takenAt: day },
+  });
+  return row.projectId;
+}
+
 /** The project a note belongs to, for authorizing an edit or an upload. */
 export async function dailyLogProject(logId: string): Promise<string | null> {
   const row = await prisma.siteDailyLog.findUnique({

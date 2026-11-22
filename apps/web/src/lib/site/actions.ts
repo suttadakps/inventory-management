@@ -239,6 +239,25 @@ export async function addDailyLogAction(
   return { ok: true, logId };
 }
 
+export async function updateDailyLogAction(
+  logId: string,
+  workDate: string,
+  note: string
+): Promise<SiteResult> {
+  const projectId = await repo.dailyLogProject(logId);
+  if (!projectId) return { ok: false, error: "ไม่พบบันทึกนี้" };
+  const auth = await authorize(projectId);
+  if (!auth.ok) return auth;
+
+  const day = workDate || new Date().toISOString().slice(0, 10);
+  if (Number.isNaN(new Date(`${day}T00:00:00`).getTime()))
+    return { ok: false, error: "วันที่ไม่ถูกต้อง" };
+
+  await repo.updateDailyLog(logId, day, note.trim() || null);
+  revalidatePath(`/site/${projectId}`);
+  return { ok: true };
+}
+
 export async function uploadDailyLogPhotoAction(
   formData: FormData
 ): Promise<SiteResult> {
