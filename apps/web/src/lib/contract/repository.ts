@@ -80,8 +80,22 @@ export type ContractDetailDto = {
   projectId: string;
   quotationId: string;
   project: { code: string; name: string };
-  client: { name: string; email: string | null };
-  quotation: { quotationNo: string; total: number; version: number };
+  client: {
+    name: string;
+    email: string | null;
+    /** Billing identity, printed on the tax invoice and the receipt. */
+    taxId: string | null;
+    billingAddress: string | null;
+    phone: string | null;
+    contactPerson: string | null;
+  };
+  quotation: {
+    quotationNo: string;
+    total: number;
+    version: number;
+    /** The rate the contract value already includes — 7, or 0 when untaxed. */
+    taxPct: number;
+  };
   scope: string | null;
   paymentTerms: string | null;
   warranty: string | null;
@@ -295,8 +309,25 @@ export async function getContract(
           members: { select: { userId: true } },
         },
       },
-      client: { select: { name: true, primaryEmail: true, portalUserId: true } },
-      quotation: { select: { quotationNo: true, total: true, version: true } },
+      client: {
+        select: {
+          name: true,
+          primaryEmail: true,
+          portalUserId: true,
+          taxId: true,
+          billingAddress: true,
+          primaryPhone: true,
+          contactPerson: true,
+        },
+      },
+      quotation: {
+        select: {
+          quotationNo: true,
+          total: true,
+          version: true,
+          taxPct: true,
+        },
+      },
       milestones: { orderBy: { sortOrder: "asc" } },
       files: {
         where: { deletedAt: null },
@@ -349,11 +380,19 @@ export async function getContract(
     projectId: c.projectId,
     quotationId: c.quotationId,
     project: { code: c.project.code, name: c.project.name },
-    client: { name: c.client.name, email: c.client.primaryEmail },
+    client: {
+      name: c.client.name,
+      email: c.client.primaryEmail,
+      taxId: c.client.taxId,
+      billingAddress: c.client.billingAddress,
+      phone: c.client.primaryPhone,
+      contactPerson: c.client.contactPerson,
+    },
     quotation: {
       quotationNo: c.quotation.quotationNo,
       total: num(c.quotation.total),
       version: c.quotation.version,
+      taxPct: num(c.quotation.taxPct),
     },
     scope: c.scope,
     paymentTerms: c.paymentTerms,

@@ -117,13 +117,14 @@ export function MilestonesPanel({
               <th className="px-3 py-2 font-medium">Due date</th>
               <th className="px-3 py-2 font-medium">Payment</th>
               <th className="px-3 py-2 font-medium">Invoice</th>
+              <th className="px-3 py-2 font-medium">เอกสาร</th>
               {editable && <th className="px-3 py-2" />}
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {rows.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-3 py-4 text-text-secondary">
+                <td colSpan={8} className="px-3 py-4 text-text-secondary">
                   No milestones yet.
                 </td>
               </tr>
@@ -219,6 +220,26 @@ export function MilestonesPanel({
                       </option>
                     ))}
                   </select>
+                </td>
+                <td className="whitespace-nowrap px-3 py-2">
+                  {/* Opened in a new tab: the print view is a document, not a
+                      step in editing the schedule. */}
+                  <a
+                    href={`/contracts/${contractId}/billing/${m.id}?doc=tax-invoice`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mr-2 rounded-sm border border-border px-2 py-1 text-caption font-medium text-primary-700 hover:bg-primary-100"
+                  >
+                    ใบกำกับภาษี
+                  </a>
+                  <a
+                    href={`/contracts/${contractId}/billing/${m.id}?doc=receipt`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-sm border border-border px-2 py-1 text-caption font-medium text-primary-700 hover:bg-primary-100"
+                  >
+                    ใบเสร็จ
+                  </a>
                 </td>
                 {editable && (
                   <td className="px-3 py-2 text-right">
