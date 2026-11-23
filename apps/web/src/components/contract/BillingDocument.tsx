@@ -1,3 +1,5 @@
+import Image from "next/image";
+
 import { bahtText } from "@/lib/wht/bahtText";
 import { COMPANY_TAX_ID } from "@/lib/company";
 import { PrintButton } from "@/components/boq/PrintButton";
@@ -93,20 +95,33 @@ export function BillingDocument({
         <PrintButton />
       </div>
 
-      {/* Letterhead, as on the paper form */}
-      <div className="border-b border-black pb-2">
-        <div className="flex items-baseline justify-between">
-          <span className="text-[17px] font-bold">
-            ARTIVERGES NEXT Co., Ltd.
-          </span>
-          <span className="text-[12px]">TAX ID : {COMPANY_TAX_ID}</span>
-        </div>
-        <div className="text-[11px]">
-          23/71 Baan Phisan Pracha Uthit Village, Liap Thang Duan Road, Thung
-          Khru Subdistrict, Thung Khru District, Bangkok 10140, Thailand.
-        </div>
-        <div className="text-[11px]">
-          Tel : {COMPANY_PHONE} &nbsp; E-mail : {COMPANY_EMAIL}
+      {/* Letterhead, as on the paper form, with the logo above the name */}
+      <div className="flex items-start gap-4 border-b border-black pb-2">
+        <Image
+          src="/artiverges-next-logo.png"
+          alt="ARTIVERGES NEXT"
+          width={340}
+          height={80}
+          priority
+          // Fixed width so the block prints the same size on every printer.
+          style={{ width: "150px", height: "auto" }}
+        />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-[17px] font-bold">
+              ARTIVERGES NEXT Co., Ltd.
+            </span>
+            <span className="shrink-0 text-[12px]">
+              TAX ID : {COMPANY_TAX_ID}
+            </span>
+          </div>
+          <div className="text-[11px]">
+            23/71 Baan Phisan Pracha Uthit Village, Liap Thang Duan Road, Thung
+            Khru Subdistrict, Thung Khru District, Bangkok 10140, Thailand.
+          </div>
+          <div className="text-[11px]">
+            Tel : {COMPANY_PHONE} &nbsp; E-mail : {COMPANY_EMAIL}
+          </div>
         </div>
       </div>
 
