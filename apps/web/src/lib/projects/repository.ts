@@ -858,6 +858,14 @@ export type PaymentReceiptDetail = {
   projectCode: string;
   clientName: string;
   siteAddress: string | null;
+  /** Billing identity for the official tax invoice / receipt form. */
+  clientTaxId: string | null;
+  clientBillingAddress: string | null;
+  clientContact: string | null;
+  /** 1-based position among the project's incoming payments, by date. */
+  installment: number;
+  /** Recorded VAT, when the entry carried one. */
+  vatAmount: number | null;
 };
 
 /** Single incoming payment + enough project/client context to print a receipt. */
@@ -869,10 +877,32 @@ export async function getProjectPaymentReceipt(
   const project = await getProjectForUser(user, projectId);
   if (!project) return null;
 
-  const payment = await prisma.payment.findFirst({
-    where: { id: paymentId, projectId, direction: "incoming" },
+  // All of the project's receipts, so the one asked for can be numbered as
+  // the งวด it is rather than by the order it happened to be keyed in.
+  const payments = await prisma.payment.findMany({
+    where: { projectId, direction: "incoming" },
+    orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }],
+    select: {
+      id: true,
+      amount: true,
+      method: true,
+      paidAt: true,
+      note: true,
+      vatAmount: true,
+      client: {
+        select: {
+          taxId: true,
+          billingAddress: true,
+          primaryPhone: true,
+          contactPerson: true,
+        },
+      },
+    },
   });
-  if (!payment) return null;
+
+  const index = payments.findIndex((p) => p.id === paymentId);
+  if (index === -1) return null;
+  const payment = payments[index]!;
 
   return {
     id: payment.id,
@@ -884,6 +914,14 @@ export async function getProjectPaymentReceipt(
     projectCode: project.code,
     clientName: project.clientName,
     siteAddress: project.address,
+    clientTaxId: payment.client?.taxId ?? null,
+    clientBillingAddress: payment.client?.billingAddress ?? null,
+    clientContact:
+      [payment.client?.contactPerson, payment.client?.primaryPhone]
+        .filter(Boolean)
+        .join(" · ") || null,
+    installment: index + 1,
+    vatAmount: payment.vatAmount ? payment.vatAmount.toNumber() : null,
   };
 }
 

@@ -1,9 +1,29 @@
 import { bahtText } from "@/lib/wht/bahtText";
 import { COMPANY_TAX_ID } from "@/lib/company";
-import type { ContractDetailDto, MilestoneDto } from "@/lib/contract/repository";
 import { PrintButton } from "@/components/boq/PrintButton";
 
 export type BillingDocKind = "tax-invoice" | "receipt";
+
+/**
+ * Everything the form prints, flattened. Kept free of any one module's DTO so
+ * both a contract milestone and a project payment can raise the same document.
+ */
+export type BillingDocData = {
+  /** Issue date, ISO. */
+  date: string;
+  buyerName: string;
+  buyerTaxId: string | null;
+  buyerAddress: string | null;
+  buyerContact: string | null;
+  /** 1-based instalment number, printed as "เบิกงวดที่ N". */
+  installment: number;
+  /** The rest of the line description after the instalment number. */
+  detail: string;
+  /** What the client owes in total — VAT included. */
+  gross: number;
+  /** 7, or 0 when the amount carries no VAT. */
+  vatRate: number;
+};
 
 const TITLE: Record<BillingDocKind, { th: string; en: string }> = {
   "tax-invoice": { th: "ใบกำกับภาษี", en: "TAX INVOICE" },
@@ -53,20 +73,17 @@ function docNumber(d: Date, index: number): string {
  */
 export function BillingDocument({
   kind,
-  contract,
-  milestone,
-  index,
+  data,
 }: {
   kind: BillingDocKind;
-  contract: ContractDetailDto;
-  milestone: MilestoneDto;
-  index: number;
+  data: BillingDocData;
 }) {
-  const issued = milestone.dueDate ? new Date(milestone.dueDate) : new Date();
-  const rate = contract.quotation.taxPct || 0;
-  const gross = milestone.amount;
+  const issued = new Date(data.date);
+  const rate = data.vatRate || 0;
+  const gross = data.gross;
   const net = rate > 0 ? Math.round((gross / (1 + rate / 100)) * 100) / 100 : gross;
   const vat = Math.round((gross - net) * 100) / 100;
+  const index = Math.max(1, data.installment) - 1;
 
   const title = TITLE[kind];
 
@@ -132,7 +149,7 @@ export function BillingDocument({
               ชื่อผู้ซื้อ
             </td>
             <td className="border-r border-black px-2 py-1">
-              {contract.client.name}
+              {data.buyerName}
             </td>
             <td className="w-[150px] px-2 py-1">
               No. {docNumber(issued, index)}
@@ -143,7 +160,7 @@ export function BillingDocument({
               Tax ID
             </td>
             <td className="border-r border-black px-2 py-1">
-              {contract.client.taxId ?? "—"}
+              {data.buyerTaxId ?? "—"}
             </td>
             <td className="px-2 py-1">Date {shortDate(issued)}</td>
           </tr>
@@ -152,7 +169,7 @@ export function BillingDocument({
               ที่อยู่
             </td>
             <td className="px-2 py-1" colSpan={2}>
-              {contract.client.billingAddress ?? "—"}
+              {data.buyerAddress ?? "—"}
             </td>
           </tr>
           <tr className="border-t border-black">
@@ -160,9 +177,7 @@ export function BillingDocument({
               ติดต่อ
             </td>
             <td className="border-r border-black px-2 py-1">
-              {[contract.client.contactPerson, contract.client.phone]
-                .filter(Boolean)
-                .join(" · ") || "—"}
+              {data.buyerContact ?? "—"}
             </td>
             <td className="px-2 py-1">☒ Head Office &nbsp; ☐ Branch</td>
           </tr>
@@ -197,8 +212,8 @@ export function BillingDocument({
               P{String(index + 1).padStart(2, "0")}
             </td>
             <td className="border-r border-black px-2 py-1">
-              เบิกงวดที่ {index + 1} {milestone.title}
-              {milestone.percentage > 0 && ` ${milestone.percentage}%`}
+              เบิกงวดที่ {index + 1}
+              {data.detail ? ` ${data.detail}` : ""}
             </td>
             <td className="border-r border-black px-1 py-1 text-center">1</td>
             <td className="border-r border-black px-1 py-1 text-center">LS.</td>

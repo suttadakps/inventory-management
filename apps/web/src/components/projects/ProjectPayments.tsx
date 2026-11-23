@@ -196,7 +196,14 @@ export function ProjectPayments({
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <Link
-                    href={`/projects/${projectId}/payments/${p.id}/print`}
+                    href={`/projects/${projectId}/payments/${p.id}/print?doc=tax-invoice`}
+                    target="_blank"
+                    className="text-caption text-primary-600 hover:underline"
+                  >
+                    ใบกำกับภาษี
+                  </Link>
+                  <Link
+                    href={`/projects/${projectId}/payments/${p.id}/print?doc=receipt`}
                     target="_blank"
                     className="text-caption text-primary-600 hover:underline"
                   >

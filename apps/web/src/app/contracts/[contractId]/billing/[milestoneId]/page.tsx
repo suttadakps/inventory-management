@@ -35,13 +35,26 @@ export default async function BillingDocPage({
 
   const index = contract.milestones.findIndex((m) => m.id === milestoneId);
   if (index === -1) notFound();
+  const m = contract.milestones[index]!;
 
   return (
     <BillingDocument
       kind={kind}
-      contract={contract}
-      milestone={contract.milestones[index]!}
-      index={index}
+      data={{
+        date: m.dueDate ?? new Date().toISOString(),
+        buyerName: contract.client.name,
+        buyerTaxId: contract.client.taxId,
+        buyerAddress: contract.client.billingAddress,
+        buyerContact:
+          [contract.client.contactPerson, contract.client.phone]
+            .filter(Boolean)
+            .join(" · ") || null,
+        installment: index + 1,
+        detail:
+          m.percentage > 0 ? `${m.title} ${m.percentage}%` : m.title,
+        gross: m.amount,
+        vatRate: contract.quotation.taxPct,
+      }}
     />
   );
 }
