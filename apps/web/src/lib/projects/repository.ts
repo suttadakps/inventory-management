@@ -791,7 +791,23 @@ export type ProjectPaymentItem = {
   method: string | null;
   date: string;
   note: string | null;
+  /** Number printed on this งวด's documents; null until someone sets one. */
+  docNo: string | null;
+  /** What the documents would print with no number set. */
+  fallbackDocNo: string;
 };
+
+/**
+ * YYMM-NNN, the shape the company's own documents use. NNN counts this
+ * project's receipts within the month, which is only a starting point —
+ * their real sequence counts documents issued across the company, so the
+ * number is editable and this is merely what an unset one shows.
+ */
+export function fallbackDocNo(date: Date, seq: number): string {
+  const yy = String(date.getFullYear()).slice(2);
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  return `${yy}${mm}-${String(seq).padStart(3, "0")}`;
+}
 
 export async function listProjectPayments(
   projectId: string
@@ -801,13 +817,41 @@ export async function listProjectPayments(
     orderBy: { paidAt: "desc" },
     take: 100,
   });
+
+  // Oldest first for the within-month counter, so inserting a late entry
+  // does not renumber the ones before it.
+  const asc = [...rows].reverse();
+  const seqById = new Map<string, number>();
+  const perMonth = new Map<string, number>();
+  for (const r of asc) {
+    const key = `${r.paidAt.getFullYear()}-${r.paidAt.getMonth()}`;
+    const next = (perMonth.get(key) ?? 0) + 1;
+    perMonth.set(key, next);
+    seqById.set(r.id, next);
+  }
+
   return rows.map((r) => ({
     id: r.id,
     amount: r.amount.toNumber(),
     method: r.method,
     date: r.paidAt.toISOString(),
     note: r.note,
+    docNo: r.docNo,
+    fallbackDocNo: fallbackDocNo(r.paidAt, seqById.get(r.id) ?? 1),
   }));
+}
+
+/** Sets (or clears) the number printed on one งวด's documents. */
+export async function setPaymentDocNo(
+  projectId: string,
+  paymentId: string,
+  docNo: string | null
+): Promise<boolean> {
+  const hit = await prisma.payment.updateMany({
+    where: { id: paymentId, projectId, direction: "incoming" },
+    data: { docNo },
+  });
+  return hit.count > 0;
 }
 
 export async function addProjectPayment(
@@ -866,6 +910,8 @@ export type PaymentReceiptDetail = {
   installment: number;
   /** Recorded VAT, when the entry carried one. */
   vatAmount: number | null;
+  /** The number to print — the stored one, or the generated fallback. */
+  docNo: string;
 };
 
 /** Single incoming payment + enough project/client context to print a receipt. */
@@ -889,6 +935,7 @@ export async function getProjectPaymentReceipt(
       paidAt: true,
       note: true,
       vatAmount: true,
+      docNo: true,
       client: {
         select: {
           taxId: true,
@@ -922,6 +969,18 @@ export async function getProjectPaymentReceipt(
         .join(" · ") || null,
     installment: index + 1,
     vatAmount: payment.vatAmount ? payment.vatAmount.toNumber() : null,
+    docNo:
+      payment.docNo ??
+      fallbackDocNo(
+        payment.paidAt,
+        // Position within its own month, counting from the oldest.
+        payments.filter(
+          (p) =>
+            p.paidAt <= payment.paidAt &&
+            p.paidAt.getFullYear() === payment.paidAt.getFullYear() &&
+            p.paidAt.getMonth() === payment.paidAt.getMonth()
+        ).length
+      ),
   };
 }
 

@@ -41,6 +41,7 @@ export default async function BillingDocPage({
     <BillingDocument
       kind={kind}
       data={{
+        docNo: `${contract.contractNo}-${String(index + 1).padStart(3, "0")}`,
         date: m.dueDate ?? new Date().toISOString(),
         buyerName: contract.client.name,
         buyerTaxId: contract.client.taxId,

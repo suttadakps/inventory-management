@@ -47,6 +47,7 @@ export default async function PaymentDocumentPage({
     <BillingDocument
       kind={kind}
       data={{
+        docNo: r.docNo,
         date: r.date,
         buyerName: r.clientName,
         buyerTaxId: r.clientTaxId,

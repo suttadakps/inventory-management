@@ -11,6 +11,8 @@ export type BillingDocKind = "tax-invoice" | "receipt";
  * both a contract milestone and a project payment can raise the same document.
  */
 export type BillingDocData = {
+  /** The number printed in the No. box. */
+  docNo: string;
   /** Issue date, ISO. */
   date: string;
   buyerName: string;
@@ -49,18 +51,6 @@ function shortDate(d: Date): string {
   return `${d.getDate()}/${d.getMonth() + 1}/${String(d.getFullYear()).slice(2)}`;
 }
 
-/**
- * The document number follows the house convention on the existing forms:
- * YYMMDD of the issue date. Two documents raised on one day share it, so the
- * milestone's position is appended to keep them apart on file.
- */
-function docNumber(d: Date, index: number): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  const base = `${String(d.getFullYear()).slice(2)}${p(d.getMonth() + 1)}${p(
-    d.getDate()
-  )}`;
-  return index > 0 ? `${base}-${index + 1}` : base;
-}
 
 /**
  * The company's tax invoice / receipt for one payment milestone.
@@ -167,7 +157,7 @@ export function BillingDocument({
               {data.buyerName}
             </td>
             <td className="w-[150px] px-2 py-1">
-              No. {docNumber(issued, index)}
+              No. {data.docNo}
             </td>
           </tr>
           <tr className="border-t border-black">

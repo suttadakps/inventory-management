@@ -596,6 +596,10 @@ model Payment {
   vatAmount       Decimal?         @map("vat_amount") @db.Decimal(14, 2)
   method          PaymentMethod?
   reference       String?
+  /// The number printed on this งวด's tax invoice and receipt. Theirs to set:
+  /// the company's sequence counts documents issued, which no field here can
+  /// infer. Blank falls back to a generated YYMM-NNN.
+  docNo           String?          @map("doc_no")
   note            String?
   paidAt          DateTime         @default(now()) @map("paid_at") @db.Timestamptz(6)
   createdById     String?          @map("created_by") @db.Uuid

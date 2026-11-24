@@ -205,6 +205,29 @@ export async function deletePaymentAction(
   return { ok: true };
 }
 
+/**
+ * Set the number printed on a งวด's tax invoice and receipt. Blank clears it
+ * and the documents fall back to the generated YYMM-NNN.
+ */
+export async function setPaymentDocNoAction(
+  projectId: string,
+  paymentId: string,
+  docNo: string
+): Promise<InlineResult> {
+  const user = await requireUser();
+  if (!(await ensureCanEditProject(user, projectId)))
+    return { ok: false, error: "ไม่มีสิทธิ์แก้ไขโปรเจคนี้" };
+
+  const value = docNo.trim();
+  if (value.length > 40) return { ok: false, error: "เลขที่ยาวเกินไป" };
+
+  const ok = await repo.setPaymentDocNo(projectId, paymentId, value || null);
+  if (!ok) return { ok: false, error: "ไม่พบรายการรับเงินนี้" };
+
+  revalidatePath(`/projects/${projectId}`);
+  return { ok: true };
+}
+
 /** Add a daily-log note to a project (text only). */
 export async function addProjectNoteAction(
   projectId: string,

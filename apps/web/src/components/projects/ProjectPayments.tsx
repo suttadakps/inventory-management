@@ -7,6 +7,7 @@ import Link from "next/link";
 import {
   addPaymentAction,
   deletePaymentAction,
+  setPaymentDocNoAction,
 } from "@/lib/projects/actions";
 import type { ProjectPaymentItem } from "@/lib/projects/repository";
 import { formatBaht } from "@/lib/format";
@@ -47,8 +48,19 @@ export function ProjectPayments({
   const [hasVat, setHasVat] = useState(false);
   const [vatAmount, setVatAmount] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [editingNo, setEditingNo] = useState<string | null>(null);
+  const [docNo, setDocNo] = useState("");
 
   const total = payments.reduce((s, p) => s + p.amount, 0);
+
+  const saveDocNo = (paymentId: string) =>
+    startTransition(async () => {
+      const res = await setPaymentDocNoAction(projectId, paymentId, docNo);
+      if (res.ok) {
+        setEditingNo(null);
+        router.refresh();
+      } else setError(res.error);
+    });
 
   const toggleVat = (checked: boolean) => {
     setHasVat(checked);
@@ -193,6 +205,56 @@ export function ProjectPayments({
                     {p.method ? ` · ${METHOD_TH[p.method] ?? p.method}` : ""}
                     {p.note ? ` · ${p.note}` : ""}
                   </span>
+                  {/* The number printed on this งวด's documents. */}
+                  <div className="mt-0.5 text-caption text-text-secondary">
+                    {editingNo === p.id ? (
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <input
+                          value={docNo}
+                          onChange={(e) => setDocNo(e.target.value)}
+                          placeholder={p.fallbackDocNo}
+                          autoFocus
+                          className="h-8 w-32 rounded-md border border-[#e2ddd0] bg-white px-2 text-caption text-text-primary focus:border-primary-600 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => saveDocNo(p.id)}
+                          className="rounded-md bg-primary-700 px-2.5 py-1 font-medium text-white"
+                        >
+                          บันทึก
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingNo(null)}
+                          className="px-1 text-text-secondary"
+                        >
+                          ยกเลิก
+                        </button>
+                      </span>
+                    ) : (
+                      <>
+                        เลขที่{" "}
+                        <span className="text-text-primary">
+                          {p.docNo ?? p.fallbackDocNo}
+                        </span>
+                        {!p.docNo && (
+                          <span className="text-text-disabled"> (อัตโนมัติ)</span>
+                        )}
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingNo(p.id);
+                              setDocNo(p.docNo ?? "");
+                            }}
+                            className="ml-2 font-medium text-primary-600 hover:underline"
+                          >
+                            แก้ไข
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <Link
