@@ -4,8 +4,6 @@ import { bahtText } from "@/lib/wht/bahtText";
 import { COMPANY_TAX_ID } from "@/lib/company";
 import { PrintButton } from "@/components/boq/PrintButton";
 
-export type BillingDocKind = "tax-invoice" | "receipt";
-
 /**
  * Everything the form prints, flattened. Kept free of any one module's DTO so
  * both a contract milestone and a project payment can raise the same document.
@@ -18,7 +16,6 @@ export type BillingDocData = {
   buyerName: string;
   buyerTaxId: string | null;
   buyerAddress: string | null;
-  buyerContact: string | null;
   /** 1-based instalment number, printed as "เบิกงวดที่ N". */
   installment: number;
   /** The rest of the line description after the instalment number. */
@@ -29,14 +26,17 @@ export type BillingDocData = {
   vatRate: number;
 };
 
-const TITLE: Record<BillingDocKind, { th: string; en: string }> = {
-  "tax-invoice": { th: "ใบกำกับภาษี", en: "TAX INVOICE" },
-  receipt: { th: "ใบเสร็จรับเงิน", en: "RECEIPT" },
-};
+/** The sheet's palette, kept so a printed page matches the ones already filed. */
+const INK = "#0b5394";
+const FIELD = "#0070c0";
+const HEAD_BG = "#cfe2f3";
+const TEXT_BG = "#f2f2f2";
 
-const COMPANY_TH = "บริษัท อาร์ติเวอร์จ เน๊กส์ จำกัด";
-const COMPANY_ADDRESS_TH =
-  "23/71 หมู่บ้าน บ้านพิศาล ประชาอุทิศ ถนนเลียบทางด่วน แขวงทุ่งครุ เขตทุ่งครุ กรุงเทพมหานคร 10140";
+const COMPANY_ADDRESS_EN = [
+  "23/71 Baan Phisan Pracha Uthit Village,",
+  "Liap Thang Duan Road, Thung Khru Subdistrict,",
+  "Thung Khru District, Bangkok 10140, Thailand.",
+];
 const COMPANY_PHONE = "0943419222";
 const COMPANY_EMAIL = "Artivergesnext@gmail.com";
 
@@ -46,257 +46,237 @@ const money = (n: number) =>
     maximumFractionDigits: 2,
   });
 
-/** 25/9/26 — the short form the paper document uses. */
-function shortDate(d: Date): string {
-  return `${d.getDate()}/${d.getMonth() + 1}/${String(d.getFullYear()).slice(2)}`;
+/** 15/10/26 — the short form the sheet uses in the Date box. */
+const shortDate = (d: Date) =>
+  `${d.getDate()}/${d.getMonth() + 1}/${String(d.getFullYear()).slice(2)}`;
+
+const longDate = (d: Date) =>
+  `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
+
+/** A value on a dashed rule, as the sheet writes its fields. */
+function Field({ children }: { children: React.ReactNode }) {
+  return (
+    <span
+      className="inline-block min-w-[140px] border-b border-dashed border-[#d9d9d9] px-1"
+      style={{ color: FIELD }}
+    >
+      {children}
+    </span>
+  );
 }
 
+const cell = "border border-black px-2 py-1";
 
 /**
- * The company's tax invoice / receipt for one payment milestone.
+ * The company's receipt / tax invoice, laid out as the spreadsheet the office
+ * already issues: one combined document, the same letterhead, field rules,
+ * blue table head and two-line totals panel.
  *
- * Both documents are the same form with a different title; the tax invoice
- * additionally names the seller, exactly as on the paper originals.
- *
- * The milestone amount is VAT-inclusive — the contract value comes from the
- * quotation total, which already carries its tax. The line is therefore shown
- * net and the VAT backed out of it, so GRAND TOTAL is the figure the client
- * actually owes rather than the milestone plus another 7%.
+ * The milestone or payment amount is VAT-inclusive — a contract's value comes
+ * from the quotation total, which already carries its tax — so the line is
+ * shown net and the VAT backed out of it. GRAND TOTAL is therefore what the
+ * client actually owes rather than the amount plus another 7%.
  */
-export function BillingDocument({
-  kind,
-  data,
-}: {
-  kind: BillingDocKind;
-  data: BillingDocData;
-}) {
+export function BillingDocument({ data }: { data: BillingDocData }) {
   const issued = new Date(data.date);
   const rate = data.vatRate || 0;
   const gross = data.gross;
-  const net = rate > 0 ? Math.round((gross / (1 + rate / 100)) * 100) / 100 : gross;
+  const net =
+    rate > 0 ? Math.round((gross / (1 + rate / 100)) * 100) / 100 : gross;
   const vat = Math.round((gross - net) * 100) / 100;
-  const index = Math.max(1, data.installment) - 1;
-
-  const title = TITLE[kind];
 
   return (
-    <div className="mx-auto max-w-[820px] bg-white p-8 text-[13px] leading-snug text-black print:p-0">
+    <div
+      className="mx-auto max-w-[840px] bg-white p-8 text-[11pt] leading-snug text-black print:p-0"
+      style={{ fontFamily: "Leelawadee, 'Leelawadee UI', Tahoma, sans-serif" }}
+    >
       <div className="mb-3 flex justify-end print:hidden">
         <PrintButton />
       </div>
 
-      {/* Letterhead, as on the paper form, with the logo above the name */}
-      <div className="flex items-start gap-4 border-b border-black pb-2">
+      {/* Letterhead */}
+      <div className="flex items-start gap-5">
         <Image
           src="/artiverges-next-logo.png"
           alt="ARTIVERGES NEXT"
-          width={340}
-          height={80}
+          width={620}
+          height={154}
           priority
-          // Fixed width so the block prints the same size on every printer.
-          style={{ width: "150px", height: "auto" }}
+          style={{ width: "230px", height: "auto" }}
         />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-[17px] font-bold">
-              ARTIVERGES NEXT Co., Ltd.
-            </span>
-            <span className="shrink-0 text-[12px]">
-              TAX ID : {COMPANY_TAX_ID}
-            </span>
-          </div>
-          <div className="text-[11px]">
-            23/71 Baan Phisan Pracha Uthit Village, Liap Thang Duan Road, Thung
-            Khru Subdistrict, Thung Khru District, Bangkok 10140, Thailand.
-          </div>
-          <div className="text-[11px]">
-            Tel : {COMPANY_PHONE} &nbsp; E-mail : {COMPANY_EMAIL}
-          </div>
+      </div>
+      <div className="mt-2 text-[11pt]">
+        <div className="text-[13pt] font-bold" style={{ color: INK }}>
+          ARTIVERGES NEXT Co., Ltd.
         </div>
+        <div>TAX ID : {COMPANY_TAX_ID}</div>
+        {COMPANY_ADDRESS_EN.map((line) => (
+          <div key={line}>{line}</div>
+        ))}
+        <div>Tel : {COMPANY_PHONE}</div>
+        <div>E-mail : {COMPANY_EMAIL}</div>
       </div>
 
-      <h1 className="my-3 text-center text-[20px] font-bold">
-        {title.th}
-        <span className="ml-2 text-[15px] font-semibold">{title.en}</span>
+      <h1
+        className="mt-6 text-center text-[30pt] font-bold leading-tight"
+        style={{ color: INK }}
+      >
+        ใบเสร็จรับเงิน / ใบกำกับภาษี
       </h1>
+      <div
+        className="mb-5 text-center text-[30pt] font-bold leading-tight"
+        style={{ color: INK }}
+      >
+        RECEIPT / TAX INVOICE
+      </div>
 
-      {/* The seller block appears on the tax invoice only. */}
-      {kind === "tax-invoice" && (
-        <table className="mb-2 w-full border border-black text-[12px]">
-          <tbody>
-            <tr>
-              <td className="w-[88px] border-r border-black px-2 py-1 align-top">
-                ชื่อผู้ขาย
-              </td>
-              <td className="px-2 py-1">
-                {COMPANY_TH}
-                <span className="ml-4">TAX ID {COMPANY_TAX_ID}</span>
-              </td>
-            </tr>
-            <tr className="border-t border-black">
-              <td className="border-r border-black px-2 py-1 align-top">
-                ที่อยู่
-              </td>
-              <td className="px-2 py-1">
-                {COMPANY_ADDRESS_TH}
-                <span className="ml-4">เบอร์ {COMPANY_PHONE}</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      )}
+      {/* Buyer fields */}
+      <div className="grid grid-cols-[1fr_200px] gap-x-6 gap-y-1.5">
+        <div>
+          <span className="inline-block w-[70px]">Name</span>
+          <Field>{data.buyerName}</Field>
+        </div>
+        <div>
+          <span className="inline-block w-[40px]">No.</span>
+          <Field>{data.docNo}</Field>
+        </div>
 
-      {/* Buyer block */}
-      <table className="w-full border border-black text-[12px]">
-        <tbody>
-          <tr>
-            <td className="w-[88px] border-r border-black px-2 py-1 align-top">
-              ชื่อผู้ซื้อ
-            </td>
-            <td className="border-r border-black px-2 py-1">
-              {data.buyerName}
-            </td>
-            <td className="w-[150px] px-2 py-1">
-              No. {data.docNo}
-            </td>
-          </tr>
-          <tr className="border-t border-black">
-            <td className="border-r border-black px-2 py-1 align-top">
-              Tax ID
-            </td>
-            <td className="border-r border-black px-2 py-1">
-              {data.buyerTaxId ?? "—"}
-            </td>
-            <td className="px-2 py-1">Date {shortDate(issued)}</td>
-          </tr>
-          <tr className="border-t border-black">
-            <td className="border-r border-black px-2 py-1 align-top">
-              ที่อยู่
-            </td>
-            <td className="px-2 py-1" colSpan={2}>
-              {data.buyerAddress ?? "—"}
-            </td>
-          </tr>
-          <tr className="border-t border-black">
-            <td className="border-r border-black px-2 py-1 align-top">
-              ติดต่อ
-            </td>
-            <td className="border-r border-black px-2 py-1">
-              {data.buyerContact ?? "—"}
-            </td>
-            <td className="px-2 py-1">☒ Head Office &nbsp; ☐ Branch</td>
-          </tr>
-        </tbody>
-      </table>
+        <div>
+          <span className="inline-block w-[70px]">Address</span>
+          <Field>{data.buyerAddress ?? " "}</Field>
+        </div>
+        <div>
+          <span className="inline-block w-[40px]">Date</span>
+          <Field>{shortDate(issued)}</Field>
+        </div>
 
-      {/* Line items — one row: this milestone */}
-      <table className="mt-3 w-full border border-black text-[12px]">
+        <div className="flex items-center gap-4">
+          <span>
+            <span className="inline-block w-[70px]">Tax ID</span>
+            <Field>{data.buyerTaxId ?? " "}</Field>
+          </span>
+          <span className="whitespace-nowrap">
+            <span className="border border-black px-1">X</span> Head Office
+            <span className="ml-4 border border-black px-1">&nbsp;</span> Branch
+            No.
+          </span>
+        </div>
+        <div />
+      </div>
+
+      {/* Items */}
+      <table className="mt-5 w-full border-collapse text-[11pt]">
         <thead>
-          <tr className="border-b border-black text-center">
-            <th className="w-[40px] border-r border-black px-1 py-1">No.</th>
-            <th className="w-[80px] border-r border-black px-1 py-1">
-              Item Code
-            </th>
-            <th className="border-r border-black px-2 py-1 text-left">
-              Description
-            </th>
-            <th className="w-[70px] border-r border-black px-1 py-1">
-              Quantity
-            </th>
-            <th className="w-[55px] border-r border-black px-1 py-1">Unit</th>
-            <th className="w-[90px] border-r border-black px-1 py-1">
-              Unit Price
-            </th>
-            <th className="w-[100px] px-1 py-1">Amount</th>
+          <tr style={{ backgroundColor: HEAD_BG }}>
+            <th className={`${cell} w-[44px]`}>No.</th>
+            <th className={`${cell} w-[90px]`}>Item Code</th>
+            <th className={cell}>Description</th>
+            <th className={`${cell} w-[80px]`}>Quantity</th>
+            <th className={`${cell} w-[60px]`}>Unit</th>
+            <th className={`${cell} w-[100px]`}>Unit Price</th>
+            <th className={`${cell} w-[110px]`}>Amount</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td className="border-r border-black px-1 py-1 text-center">1</td>
-            <td className="border-r border-black px-1 py-1 text-center">
-              P{String(index + 1).padStart(2, "0")}
+            <td className={`${cell} text-center`}>1</td>
+            <td className={`${cell} text-center`}>
+              P{String(Math.max(1, data.installment)).padStart(2, "0")}
             </td>
-            <td className="border-r border-black px-2 py-1">
-              เบิกงวดที่ {index + 1}
-              {data.detail ? ` ${data.detail}` : ""}
-            </td>
-            <td className="border-r border-black px-1 py-1 text-center">1</td>
-            <td className="border-r border-black px-1 py-1 text-center">LS.</td>
-            <td className="border-r border-black px-1 py-1 text-right">
-              {money(net)}
-            </td>
-            <td className="px-1 py-1 text-right">{money(net)}</td>
+            <td className={cell}>{data.detail}</td>
+            <td className={`${cell} text-center`}>1</td>
+            <td className={`${cell} text-center`}>LS.</td>
+            <td className={`${cell} text-right`}>{money(net)}</td>
+            <td className={`${cell} text-right`}>{money(net)}</td>
           </tr>
-          {/* Blank rows keep the form the height of the printed original. */}
-          {Array.from({ length: 6 }).map((_, i) => (
+          {/* Blank rows, so the body keeps the height of the filed original. */}
+          {Array.from({ length: 10 }).map((_, i) => (
             <tr key={i}>
-              <td className="border-r border-black px-1 py-2">&nbsp;</td>
-              <td className="border-r border-black px-1 py-2" />
-              <td className="border-r border-black px-2 py-2" />
-              <td className="border-r border-black px-1 py-2" />
-              <td className="border-r border-black px-1 py-2" />
-              <td className="border-r border-black px-1 py-2" />
-              <td className="px-1 py-2" />
+              <td className={cell}>&nbsp;</td>
+              <td className={cell} />
+              <td className={cell} />
+              <td className={cell} />
+              <td className={cell} />
+              <td className={cell} />
+              <td className={cell} />
             </tr>
           ))}
         </tbody>
       </table>
 
       {/* Totals */}
-      <table className="w-full border-x border-b border-black text-[12px]">
+      <table className="w-full border-collapse text-[11pt]">
         <tbody>
           <tr>
             <td
               rowSpan={5}
-              className="border-r border-black px-2 py-2 align-middle text-center"
+              className="border border-black px-3 py-2 text-center align-middle"
+              style={{ backgroundColor: TEXT_BG }}
             >
               {bahtText(gross)}
             </td>
-            <td className="w-[220px] border-r border-black px-2 py-1">
-              รวมเงิน <span className="text-[11px]">TOTAL AMOUNT</span>
+            <td className={`${cell} w-[230px]`}>
+              รวมเงิน
+              <br />
+              TOTAL AMOUNT
             </td>
-            <td className="w-[110px] px-2 py-1 text-right">{money(net)}</td>
+            <td className={`${cell} w-[60px] text-center`} />
+            <td className={`${cell} w-[110px] text-right font-bold`}>
+              {money(net)}
+            </td>
           </tr>
-          <tr className="border-t border-black">
-            <td className="border-r border-black px-2 py-1">
-              หัก เงินมัดจำ <span className="text-[11px]">DEPOSIT</span>
+          <tr>
+            <td className={cell}>
+              หัก เงินมัดจำ
+              <br />
+              DEPOSIT
             </td>
-            <td className="px-2 py-1 text-right">—</td>
+            <td className={`${cell} text-center`} />
+            <td className={`${cell} text-right font-bold`} />
           </tr>
-          <tr className="border-t border-black">
-            <td className="border-r border-black px-2 py-1">
-              ค่าดำเนินการ{" "}
-              <span className="text-[11px]">OPERATION FEE 10%</span>
+          <tr>
+            <td className={cell}>
+              ค่าดำเนินการ
+              <br />
+              OPERATION FEE
             </td>
-            <td className="px-2 py-1 text-right">0.00</td>
+            <td className={`${cell} text-center`}>10%</td>
+            <td className={`${cell} text-right font-bold`}>0.00</td>
           </tr>
-          <tr className="border-t border-black">
-            <td className="border-r border-black px-2 py-1">
-              ภาษีมูลค่าเพิ่ม{" "}
-              <span className="text-[11px]">VAT {rate || 0}%</span>
+          <tr>
+            <td className={cell}>
+              ภาษีมูลค่าเพิ่ม
+              <br />
+              VAT
             </td>
-            <td className="px-2 py-1 text-right">{money(vat)}</td>
+            <td className={`${cell} text-center`}>{rate}%</td>
+            <td className={`${cell} text-right font-bold`}>{money(vat)}</td>
           </tr>
-          <tr className="border-t border-black font-bold">
-            <td className="border-r border-black px-2 py-1">
-              ยอดเงินสุทธิ <span className="text-[11px]">GRAND TOTAL</span>
+          <tr>
+            <td className={cell}>
+              ยอดเงินสุทธิ
+              <br />
+              GRAND TOTAL
             </td>
-            <td className="px-2 py-1 text-right">{money(gross)}</td>
+            <td className={`${cell} text-center`} />
+            <td className={`${cell} text-right font-bold`}>{money(gross)}</td>
           </tr>
         </tbody>
       </table>
 
-      {/* Signature */}
-      <div className="mt-10 flex justify-end">
-        <div className="w-[320px] text-center text-[12px]">
-          <div className="h-14" />
-          <div className="border-t border-black pt-1">
-            ผู้รับเงิน For and on behalf of ARTIVERGES NEXT Co., Ltd.
+      {/* Sign-off. The signature itself is left to be added by hand or stamp. */}
+      <div className="mt-10 grid grid-cols-2 gap-10 text-[11pt]">
+        <div>
+          <div>ผู้รับเงิน</div>
+          <div className="h-16 border-b border-dashed border-[#d9d9d9]" />
+          <div className="mt-2">
+            Date <span className="ml-1">{longDate(issued)}</span>
           </div>
-          <div className="mt-2 flex justify-between px-2">
-            <span>Date {shortDate(issued)}</span>
-            <span>Authorized Signatory</span>
-          </div>
+        </div>
+        <div>
+          <div>For and on behalf of ARTIVERGES NEXT Co., Ltd.</div>
+          <div className="h-16 border-b border-dashed border-[#d9d9d9]" />
+          <div className="mt-2 text-center">Authorized Signatory</div>
         </div>
       </div>
     </div>

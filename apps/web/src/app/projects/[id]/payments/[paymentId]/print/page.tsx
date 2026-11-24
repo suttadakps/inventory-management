@@ -3,13 +3,10 @@ import { notFound } from "next/navigation";
 
 import { requireUser } from "@/lib/auth/session";
 import { getProjectPaymentReceipt } from "@/lib/projects/repository";
-import {
-  BillingDocument,
-  type BillingDocKind,
-} from "@/components/contract/BillingDocument";
+import { BillingDocument } from "@/components/contract/BillingDocument";
 
 export const metadata: Metadata = {
-  title: "ใบกำกับภาษี / ใบเสร็จรับเงิน · ARTIVERGES NEXT",
+  title: "ใบเสร็จรับเงิน / ใบกำกับภาษี · ARTIVERGES NEXT",
 };
 
 /** VAT the company charges; a payment recorded without one prints 0%. */
@@ -22,16 +19,11 @@ const VAT_RATE = 7;
  */
 export default async function PaymentDocumentPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ id: string; paymentId: string }>;
-  searchParams: Promise<{ doc?: string }>;
 }) {
   const user = await requireUser();
   const { id, paymentId } = await params;
-  const { doc } = await searchParams;
-
-  const kind: BillingDocKind = doc === "tax-invoice" ? "tax-invoice" : "receipt";
 
   const r = await getProjectPaymentReceipt(user, paymentId, id);
   if (!r) notFound();
@@ -45,16 +37,15 @@ export default async function PaymentDocumentPage({
 
   return (
     <BillingDocument
-      kind={kind}
       data={{
         docNo: r.docNo,
         date: r.date,
         buyerName: r.clientName,
         buyerTaxId: r.clientTaxId,
         buyerAddress: r.clientBillingAddress ?? r.siteAddress,
-        buyerContact: r.clientContact,
         installment: r.installment,
-        detail: r.note ?? r.projectName,
+        // The sheet describes the work, not the instalment number.
+        detail: r.note ? `${r.projectName} · ${r.note}` : r.projectName,
         gross: r.amount,
         vatRate,
       }}

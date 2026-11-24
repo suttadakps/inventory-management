@@ -225,20 +225,12 @@ export function MilestonesPanel({
                   {/* Opened in a new tab: the print view is a document, not a
                       step in editing the schedule. */}
                   <a
-                    href={`/contracts/${contractId}/billing/${m.id}?doc=tax-invoice`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mr-2 rounded-sm border border-border px-2 py-1 text-caption font-medium text-primary-700 hover:bg-primary-100"
-                  >
-                    ใบกำกับภาษี
-                  </a>
-                  <a
-                    href={`/contracts/${contractId}/billing/${m.id}?doc=receipt`}
+                    href={`/contracts/${contractId}/billing/${m.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="rounded-sm border border-border px-2 py-1 text-caption font-medium text-primary-700 hover:bg-primary-100"
                   >
-                    ใบเสร็จ
+                    ใบเสร็จ/ใบกำกับภาษี
                   </a>
                 </td>
                 {editable && (
