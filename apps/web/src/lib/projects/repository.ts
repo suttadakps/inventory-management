@@ -791,22 +791,41 @@ export type ProjectPaymentItem = {
   method: string | null;
   date: string;
   note: string | null;
-  /** Number printed on this งวด's documents; null until someone sets one. */
+  /** Number printed on this งวด's documents; null until one is issued. */
   docNo: string | null;
-  /** What the documents would print with no number set. */
-  fallbackDocNo: string;
+  /** The number "ออกเลขที่" would assign — next in that month's run. */
+  nextDocNo: string;
 };
 
+
+/** The YYMM prefix a date's documents run under. */
+function monthKey(date: Date): string {
+  const yy = String(date.getUTCFullYear()).slice(2);
+  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+  return `${yy}${mm}`;
+}
+
 /**
- * YYMM-NNN, the shape the company's own documents use. NNN counts this
- * project's receipts within the month, which is only a starting point —
- * their real sequence counts documents issued across the company, so the
- * number is editable and this is merely what an unset one shows.
+ * The next number in a month's run.
+ *
+ * It counts numbers already issued, not payments received: the company does
+ * not raise a document for every receipt — July 2026 holds five payments but
+ * the filed sales-tax report lists one invoice — so a position derived from
+ * the payments would not be the number the Revenue Department sees.
  */
-export function fallbackDocNo(date: Date, seq: number): string {
-  const yy = String(date.getFullYear()).slice(2);
-  const mm = String(date.getMonth() + 1).padStart(2, "0");
-  return `${yy}${mm}-${String(seq).padStart(3, "0")}`;
+export async function nextDocNo(date: Date): Promise<string> {
+  const prefix = monthKey(date);
+  const rows = await prisma.payment.findMany({
+    where: { direction: "incoming", docNo: { startsWith: `${prefix}-` } },
+    select: { docNo: true },
+  });
+
+  let highest = 0;
+  for (const r of rows) {
+    const n = parseInt((r.docNo ?? "").slice(prefix.length + 1), 10);
+    if (Number.isFinite(n) && n > highest) highest = n;
+  }
+  return `${prefix}-${String(highest + 1).padStart(3, "0")}`;
 }
 
 export async function listProjectPayments(
@@ -818,16 +837,11 @@ export async function listProjectPayments(
     take: 100,
   });
 
-  // Oldest first for the within-month counter, so inserting a late entry
-  // does not renumber the ones before it.
-  const asc = [...rows].reverse();
-  const seqById = new Map<string, number>();
-  const perMonth = new Map<string, number>();
-  for (const r of asc) {
-    const key = `${r.paidAt.getFullYear()}-${r.paidAt.getMonth()}`;
-    const next = (perMonth.get(key) ?? 0) + 1;
-    perMonth.set(key, next);
-    seqById.set(r.id, next);
+  // One lookup per month present, not per row.
+  const months = new Map<string, string>();
+  for (const r of rows) {
+    const key = monthKey(r.paidAt);
+    if (!months.has(key)) months.set(key, await nextDocNo(r.paidAt));
   }
 
   return rows.map((r) => ({
@@ -837,7 +851,7 @@ export async function listProjectPayments(
     date: r.paidAt.toISOString(),
     note: r.note,
     docNo: r.docNo,
-    fallbackDocNo: fallbackDocNo(r.paidAt, seqById.get(r.id) ?? 1),
+    nextDocNo: months.get(monthKey(r.paidAt))!,
   }));
 }
 
@@ -969,18 +983,9 @@ export async function getProjectPaymentReceipt(
         .join(" · ") || null,
     installment: index + 1,
     vatAmount: payment.vatAmount ? payment.vatAmount.toNumber() : null,
-    docNo:
-      payment.docNo ??
-      fallbackDocNo(
-        payment.paidAt,
-        // Position within its own month, counting from the oldest.
-        payments.filter(
-          (p) =>
-            p.paidAt <= payment.paidAt &&
-            p.paidAt.getFullYear() === payment.paidAt.getFullYear() &&
-            p.paidAt.getMonth() === payment.paidAt.getMonth()
-        ).length
-      ),
+    // Unissued documents preview the number they would take, so the sheet
+    // is never printed with an empty No. box.
+    docNo: payment.docNo ?? (await nextDocNo(payment.paidAt)),
   };
 }
 

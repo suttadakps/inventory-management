@@ -53,9 +53,13 @@ export function ProjectPayments({
 
   const total = payments.reduce((s, p) => s + p.amount, 0);
 
-  const saveDocNo = (paymentId: string) =>
+  const saveDocNo = (paymentId: string, value?: string) =>
     startTransition(async () => {
-      const res = await setPaymentDocNoAction(projectId, paymentId, docNo);
+      const res = await setPaymentDocNoAction(
+        projectId,
+        paymentId,
+        value ?? docNo
+      );
       if (res.ok) {
         setEditingNo(null);
         router.refresh();
@@ -212,7 +216,7 @@ export function ProjectPayments({
                         <input
                           value={docNo}
                           onChange={(e) => setDocNo(e.target.value)}
-                          placeholder={p.fallbackDocNo}
+                          placeholder={p.nextDocNo}
                           autoFocus
                           className="h-8 w-32 rounded-md border border-[#e2ddd0] bg-white px-2 text-caption text-text-primary focus:border-primary-600 focus:outline-none"
                         />
@@ -233,24 +237,40 @@ export function ProjectPayments({
                       </span>
                     ) : (
                       <>
-                        เลขที่{" "}
-                        <span className="text-text-primary">
-                          {p.docNo ?? p.fallbackDocNo}
-                        </span>
-                        {!p.docNo && (
-                          <span className="text-text-disabled"> (อัตโนมัติ)</span>
+                        {p.docNo ? (
+                          <>
+                            เลขที่{" "}
+                            <span className="text-text-primary">
+                              {p.docNo}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-text-disabled">
+                            ยังไม่ออกเลขที่
+                          </span>
                         )}
                         {canEdit && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingNo(p.id);
-                              setDocNo(p.docNo ?? "");
-                            }}
-                            className="ml-2 font-medium text-primary-600 hover:underline"
-                          >
-                            แก้ไข
-                          </button>
+                          <>
+                            {!p.docNo && (
+                              <button
+                                type="button"
+                                onClick={() => saveDocNo(p.id, p.nextDocNo)}
+                                className="ml-2 font-medium text-primary-600 hover:underline"
+                              >
+                                ออกเลขที่ {p.nextDocNo}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingNo(p.id);
+                                setDocNo(p.docNo ?? p.nextDocNo);
+                              }}
+                              className="ml-2 font-medium text-primary-600 hover:underline"
+                            >
+                              แก้ไข
+                            </button>
+                          </>
                         )}
                       </>
                     )}
