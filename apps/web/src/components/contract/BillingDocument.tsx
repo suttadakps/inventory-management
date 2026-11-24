@@ -310,52 +310,56 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
 
           {/* Sign-off, pinned to the foot of the page. */}
           <div className="mt-auto grid grid-cols-2 gap-14 pt-6 text-[9pt]">
-            <div>
-              <div style={{ color: MUTED }}>ผู้รับเงิน</div>
-              <div className="h-[20mm]" />
-              <div
-                className="border-t pt-1.5 text-center"
-                style={{ borderColor: RULE }}
-              >
-                <div className="font-medium text-[#1f2933]">
-                  ( {AUTHORISED_NAME} )
-                </div>
-                <div className="mt-0.5 text-[8.5pt]" style={{ color: MUTED }}>
-                  Date {longDate(issued)}
-                </div>
-              </div>
-            </div>
-            <div>
-              <div style={{ color: MUTED }}>
-                For and on behalf of ARTIVERGES NEXT Co., Ltd.
-              </div>
-              {/* Height-constrained so the scan can never run over the rule. */}
-              <div className="flex h-[20mm] items-end justify-center overflow-hidden">
-                <Image
-                  src="/authorized-signature.jpg"
-                  alt="Authorized signature"
-                  width={655}
-                  height={425}
-                  className="mix-blend-multiply"
-                  style={{ height: "17mm", width: "auto" }}
-                />
-              </div>
-              <div
-                className="border-t pt-1.5 text-center"
-                style={{ borderColor: RULE }}
-              >
-                <div className="font-medium text-[#1f2933]">
-                  ( {AUTHORISED_NAME} )
-                </div>
-                <div className="mt-0.5 text-[8.5pt]" style={{ color: MUTED }}>
-                  Authorized Signatory
-                </div>
-              </div>
-            </div>
+            <SignOff heading="ผู้รับเงิน" caption={`Date ${longDate(issued)}`} />
+            <SignOff
+              heading="For and on behalf of ARTIVERGES NEXT Co., Ltd."
+              caption="Authorized Signatory"
+            />
           </div>
         </div>
       </div>
     </>
+  );
+}
+
+/**
+ * One signature column. The same signature serves both rules — the person
+ * receiving the money and the one signing for the company are the same, as
+ * they are on the sheets the office already issues.
+ */
+function SignOff({
+  heading,
+  caption,
+}: {
+  heading: string;
+  caption: string;
+}) {
+  return (
+    <div>
+      <div style={{ color: MUTED }}>{heading}</div>
+      {/* Height-constrained so the scan can never run over the rule. */}
+      <div className="flex h-[20mm] items-end justify-center overflow-hidden">
+        <Image
+          src="/authorized-signature.jpg"
+          alt=""
+          width={655}
+          height={425}
+          className="mix-blend-multiply"
+          style={{ height: "17mm", width: "auto" }}
+        />
+      </div>
+      <div
+        className="border-t pt-1.5 text-center"
+        style={{ borderColor: RULE }}
+      >
+        <div className="font-medium text-[#1f2933]">
+          ( {AUTHORISED_NAME} )
+        </div>
+        <div className="mt-0.5 text-[8.5pt]" style={{ color: MUTED }}>
+          {caption}
+        </div>
+      </div>
+    </div>
   );
 }
 
