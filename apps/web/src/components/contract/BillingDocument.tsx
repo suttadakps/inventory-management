@@ -16,9 +16,9 @@ export type BillingDocData = {
   buyerName: string;
   buyerTaxId: string | null;
   buyerAddress: string | null;
-  /** 1-based instalment number, printed as "เบิกงวดที่ N". */
+  /** 1-based instalment number, used for the item code. */
   installment: number;
-  /** The rest of the line description after the instalment number. */
+  /** The line description. */
   detail: string;
   /** What the client owes in total — VAT included. */
   gross: number;
@@ -26,16 +26,12 @@ export type BillingDocData = {
   vatRate: number;
 };
 
-/** The sheet's palette, kept so a printed page matches the ones already filed. */
 const INK = "#0b5394";
-const FIELD = "#0070c0";
-const HEAD_BG = "#cfe2f3";
-const TEXT_BG = "#f2f2f2";
+const RULE = "#c9d6e6";
 
 const COMPANY_ADDRESS_EN = [
-  "23/71 Baan Phisan Pracha Uthit Village,",
-  "Liap Thang Duan Road, Thung Khru Subdistrict,",
-  "Thung Khru District, Bangkok 10140, Thailand.",
+  "23/71 Baan Phisan Pracha Uthit Village, Liap Thang Duan Road,",
+  "Thung Khru Subdistrict, Thung Khru District, Bangkok 10140, Thailand.",
 ];
 const COMPANY_PHONE = "0943419222";
 const COMPANY_EMAIL = "Artivergesnext@gmail.com";
@@ -46,36 +42,46 @@ const money = (n: number) =>
     maximumFractionDigits: 2,
   });
 
-/** 15/10/26 — the short form the sheet uses in the Date box. */
 const shortDate = (d: Date) =>
   `${d.getDate()}/${d.getMonth() + 1}/${String(d.getFullYear()).slice(2)}`;
 
 const longDate = (d: Date) =>
   `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
 
-/** A value on a dashed rule, as the sheet writes its fields. */
-function Field({ children }: { children: React.ReactNode }) {
+/** Label above a value on a hairline rule — the sheet's field, tidied up. */
+function Field({
+  label,
+  value,
+}: {
+  label: string;
+  value: React.ReactNode;
+}) {
   return (
-    <span
-      className="inline-block min-w-[140px] border-b border-dashed border-[#d9d9d9] px-1"
-      style={{ color: FIELD }}
-    >
-      {children}
-    </span>
+    <div className="flex items-baseline gap-2">
+      <span className="w-[58px] shrink-0 text-[8.5pt] uppercase tracking-wide text-[#6b7785]">
+        {label}
+      </span>
+      <span
+        className="min-w-0 flex-1 border-b border-dotted pb-[1px] font-medium"
+        style={{ borderColor: RULE, color: INK }}
+      >
+        {value}
+      </span>
+    </div>
   );
 }
 
-const cell = "border border-black px-2 py-1";
-
 /**
- * The company's receipt / tax invoice, laid out as the spreadsheet the office
- * already issues: one combined document, the same letterhead, field rules,
- * blue table head and two-line totals panel.
+ * The company's ใบเสร็จรับเงิน / ใบกำกับภาษี, sized for A4.
  *
- * The milestone or payment amount is VAT-inclusive — a contract's value comes
- * from the quotation total, which already carries its tax — so the line is
- * shown net and the VAT backed out of it. GRAND TOTAL is therefore what the
- * client actually owes rather than the amount plus another 7%.
+ * Every field the office's spreadsheet carries is here — the letterhead, the
+ * Name / Address / Tax ID block, Head Office / Branch, the item table, the
+ * baht text, and the five-row totals panel down to OPERATION FEE — but set
+ * on a proper A4 page rather than a screenshot of a grid.
+ *
+ * The amount is VAT-inclusive: a contract's value comes from the quotation
+ * total, which already carries its tax. The line is therefore shown net and
+ * the VAT backed out, so GRAND TOTAL is what the client actually owes.
  */
 export function BillingDocument({ data }: { data: BillingDocData }) {
   const issued = new Date(data.date);
@@ -86,199 +92,262 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
   const vat = Math.round((gross - net) * 100) / 100;
 
   return (
-    <div
-      className="mx-auto max-w-[840px] bg-white p-8 text-[11pt] leading-snug text-black print:p-0"
-      style={{ fontFamily: "Leelawadee, 'Leelawadee UI', Tahoma, sans-serif" }}
-    >
-      <div className="mb-3 flex justify-end print:hidden">
-        <PrintButton />
-      </div>
+    <>
+      <style>{`
+        @page { size: A4 portrait; margin: 12mm; }
+        @media print {
+          html, body { background: #fff; }
+          .billing-sheet { width: auto; min-height: 0; box-shadow: none; margin: 0; padding: 0; }
+        }
+      `}</style>
 
-      {/* Letterhead */}
-      <div className="flex items-start gap-5">
-        <Image
-          src="/artiverges-next-logo.png"
-          alt="ARTIVERGES NEXT"
-          width={620}
-          height={154}
-          priority
-          style={{ width: "230px", height: "auto" }}
-        />
-      </div>
-      <div className="mt-2 text-[11pt]">
-        <div className="text-[13pt] font-bold" style={{ color: INK }}>
-          ARTIVERGES NEXT Co., Ltd.
-        </div>
-        <div>TAX ID : {COMPANY_TAX_ID}</div>
-        {COMPANY_ADDRESS_EN.map((line) => (
-          <div key={line}>{line}</div>
-        ))}
-        <div>Tel : {COMPANY_PHONE}</div>
-        <div>E-mail : {COMPANY_EMAIL}</div>
-      </div>
+      <div className="flex justify-center bg-[#f1efe9] py-6 print:bg-white print:py-0">
+        <div
+          /* A full A4 on screen; in print the @page margin supplies the
+             padding instead, so the content box is 186mm either way. */
+          className="billing-sheet min-h-[297mm] w-[210mm] bg-white p-[12mm] text-[10pt] leading-relaxed text-[#1f2933] shadow-2 print:shadow-none"
+          style={{
+            fontFamily: "Leelawadee, 'Leelawadee UI', Tahoma, sans-serif",
+          }}
+        >
+          <div className="mb-4 flex justify-end print:hidden">
+            <PrintButton />
+          </div>
 
-      <h1
-        className="mt-6 text-center text-[30pt] font-bold leading-tight"
-        style={{ color: INK }}
-      >
-        ใบเสร็จรับเงิน / ใบกำกับภาษี
-      </h1>
-      <div
-        className="mb-5 text-center text-[30pt] font-bold leading-tight"
-        style={{ color: INK }}
-      >
-        RECEIPT / TAX INVOICE
-      </div>
+          {/* Letterhead */}
+          <header
+            className="flex items-start justify-between gap-6 border-b-2 pb-3"
+            style={{ borderColor: INK }}
+          >
+            <Image
+              src="/artiverges-next-logo.png"
+              alt="ARTIVERGES NEXT"
+              width={620}
+              height={154}
+              priority
+              style={{ width: "54mm", height: "auto" }}
+            />
+            <div className="text-right text-[8.5pt] leading-[1.45] text-[#4a5560]">
+              <div
+                className="text-[11pt] font-bold leading-tight"
+                style={{ color: INK }}
+              >
+                ARTIVERGES NEXT Co., Ltd.
+              </div>
+              <div>TAX ID : {COMPANY_TAX_ID}</div>
+              {COMPANY_ADDRESS_EN.map((line) => (
+                <div key={line}>{line}</div>
+              ))}
+              <div>
+                Tel : {COMPANY_PHONE} &nbsp;·&nbsp; {COMPANY_EMAIL}
+              </div>
+            </div>
+          </header>
 
-      {/* Buyer fields */}
-      <div className="grid grid-cols-[1fr_200px] gap-x-6 gap-y-1.5">
-        <div>
-          <span className="inline-block w-[70px]">Name</span>
-          <Field>{data.buyerName}</Field>
-        </div>
-        <div>
-          <span className="inline-block w-[40px]">No.</span>
-          <Field>{data.docNo}</Field>
-        </div>
-
-        <div>
-          <span className="inline-block w-[70px]">Address</span>
-          <Field>{data.buyerAddress ?? " "}</Field>
-        </div>
-        <div>
-          <span className="inline-block w-[40px]">Date</span>
-          <Field>{shortDate(issued)}</Field>
-        </div>
-
-        <div className="flex items-center gap-4">
-          <span>
-            <span className="inline-block w-[70px]">Tax ID</span>
-            <Field>{data.buyerTaxId ?? " "}</Field>
-          </span>
-          <span className="whitespace-nowrap">
-            <span className="border border-black px-1">X</span> Head Office
-            <span className="ml-4 border border-black px-1">&nbsp;</span> Branch
-            No.
-          </span>
-        </div>
-        <div />
-      </div>
-
-      {/* Items */}
-      <table className="mt-5 w-full border-collapse text-[11pt]">
-        <thead>
-          <tr style={{ backgroundColor: HEAD_BG }}>
-            <th className={`${cell} w-[44px]`}>No.</th>
-            <th className={`${cell} w-[90px]`}>Item Code</th>
-            <th className={cell}>Description</th>
-            <th className={`${cell} w-[80px]`}>Quantity</th>
-            <th className={`${cell} w-[60px]`}>Unit</th>
-            <th className={`${cell} w-[100px]`}>Unit Price</th>
-            <th className={`${cell} w-[110px]`}>Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td className={`${cell} text-center`}>1</td>
-            <td className={`${cell} text-center`}>
-              P{String(Math.max(1, data.installment)).padStart(2, "0")}
-            </td>
-            <td className={cell}>{data.detail}</td>
-            <td className={`${cell} text-center`}>1</td>
-            <td className={`${cell} text-center`}>LS.</td>
-            <td className={`${cell} text-right`}>{money(net)}</td>
-            <td className={`${cell} text-right`}>{money(net)}</td>
-          </tr>
-          {/* Blank rows, so the body keeps the height of the filed original. */}
-          {Array.from({ length: 10 }).map((_, i) => (
-            <tr key={i}>
-              <td className={cell}>&nbsp;</td>
-              <td className={cell} />
-              <td className={cell} />
-              <td className={cell} />
-              <td className={cell} />
-              <td className={cell} />
-              <td className={cell} />
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      {/* Totals */}
-      <table className="w-full border-collapse text-[11pt]">
-        <tbody>
-          <tr>
-            <td
-              rowSpan={5}
-              className="border border-black px-3 py-2 text-center align-middle"
-              style={{ backgroundColor: TEXT_BG }}
+          {/* Title */}
+          <div className="py-5 text-center">
+            <h1
+              className="text-[19pt] font-bold leading-tight"
+              style={{ color: INK }}
             >
-              {bahtText(gross)}
-            </td>
-            <td className={`${cell} w-[230px]`}>
-              รวมเงิน
-              <br />
-              TOTAL AMOUNT
-            </td>
-            <td className={`${cell} w-[60px] text-center`} />
-            <td className={`${cell} w-[110px] text-right font-bold`}>
-              {money(net)}
-            </td>
-          </tr>
-          <tr>
-            <td className={cell}>
-              หัก เงินมัดจำ
-              <br />
-              DEPOSIT
-            </td>
-            <td className={`${cell} text-center`} />
-            <td className={`${cell} text-right font-bold`} />
-          </tr>
-          <tr>
-            <td className={cell}>
-              ค่าดำเนินการ
-              <br />
-              OPERATION FEE
-            </td>
-            <td className={`${cell} text-center`}>10%</td>
-            <td className={`${cell} text-right font-bold`}>0.00</td>
-          </tr>
-          <tr>
-            <td className={cell}>
-              ภาษีมูลค่าเพิ่ม
-              <br />
-              VAT
-            </td>
-            <td className={`${cell} text-center`}>{rate}%</td>
-            <td className={`${cell} text-right font-bold`}>{money(vat)}</td>
-          </tr>
-          <tr>
-            <td className={cell}>
-              ยอดเงินสุทธิ
-              <br />
-              GRAND TOTAL
-            </td>
-            <td className={`${cell} text-center`} />
-            <td className={`${cell} text-right font-bold`}>{money(gross)}</td>
-          </tr>
-        </tbody>
-      </table>
+              ใบเสร็จรับเงิน / ใบกำกับภาษี
+            </h1>
+            <div className="mt-0.5 text-[9.5pt] font-semibold uppercase tracking-[0.28em] text-[#6b7785]">
+              Receipt / Tax Invoice
+            </div>
+          </div>
 
-      {/* Sign-off. The signature itself is left to be added by hand or stamp. */}
-      <div className="mt-10 grid grid-cols-2 gap-10 text-[11pt]">
-        <div>
-          <div>ผู้รับเงิน</div>
-          <div className="h-16 border-b border-dashed border-[#d9d9d9]" />
-          <div className="mt-2">
-            Date <span className="ml-1">{longDate(issued)}</span>
+          {/* Parties */}
+          <section
+            className="grid grid-cols-[1fr_62mm] gap-x-8 gap-y-2 rounded border px-4 py-3"
+            style={{ borderColor: RULE }}
+          >
+            <Field label="Name" value={data.buyerName} />
+            <Field label="No." value={data.docNo} />
+            <Field label="Address" value={data.buyerAddress ?? " "} />
+            <Field label="Date" value={shortDate(issued)} />
+            <Field label="Tax ID" value={data.buyerTaxId ?? " "} />
+            <div className="flex items-baseline gap-4 text-[9pt]">
+              <span className="flex items-center gap-1.5">
+                <span
+                  className="flex h-[11px] w-[11px] items-center justify-center border text-[8pt] font-bold leading-none"
+                  style={{ borderColor: INK, color: INK }}
+                >
+                  ✕
+                </span>
+                Head Office
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span
+                  className="h-[11px] w-[11px] border"
+                  style={{ borderColor: RULE }}
+                />
+                Branch No.
+              </span>
+            </div>
+          </section>
+
+          {/* Items */}
+          <table className="mt-4 w-full border-collapse text-[9.5pt]">
+            <thead>
+              <tr style={{ backgroundColor: INK, color: "#fff" }}>
+                <th className="w-[11mm] px-2 py-2 text-center font-semibold">
+                  No.
+                </th>
+                <th className="w-[20mm] px-2 py-2 text-center font-semibold">
+                  Item Code
+                </th>
+                <th className="px-3 py-2 text-left font-semibold">
+                  Description
+                </th>
+                <th className="w-[18mm] px-2 py-2 text-center font-semibold">
+                  Quantity
+                </th>
+                <th className="w-[14mm] px-2 py-2 text-center font-semibold">
+                  Unit
+                </th>
+                <th className="w-[26mm] px-2 py-2 text-right font-semibold">
+                  Unit Price
+                </th>
+                <th className="w-[28mm] px-3 py-2 text-right font-semibold">
+                  Amount
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="border-b" style={{ borderColor: RULE }}>
+                <td className="px-2 py-2 text-center align-top">1</td>
+                <td className="px-2 py-2 text-center align-top">
+                  P{String(Math.max(1, data.installment)).padStart(2, "0")}
+                </td>
+                <td className="px-3 py-2 align-top">{data.detail}</td>
+                <td className="px-2 py-2 text-center align-top">1</td>
+                <td className="px-2 py-2 text-center align-top">LS.</td>
+                <td className="px-2 py-2 text-right align-top tabular-nums">
+                  {money(net)}
+                </td>
+                <td className="px-3 py-2 text-right align-top tabular-nums">
+                  {money(net)}
+                </td>
+              </tr>
+              {/* Keeps the body the height of the filed original. */}
+              {Array.from({ length: 8 }).map((_, i) => (
+                <tr key={i} className="border-b" style={{ borderColor: RULE }}>
+                  <td className="px-2 py-2">&nbsp;</td>
+                  <td /> <td /> <td /> <td /> <td /> <td />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {/* Totals */}
+          <div className="mt-4 grid grid-cols-[1fr_78mm] gap-4">
+            <div
+              className="rounded border px-4 py-3"
+              style={{ borderColor: RULE, backgroundColor: "#f7f8fa" }}
+            >
+              <div className="text-[8.5pt] uppercase tracking-wide text-[#6b7785]">
+                จำนวนเงินเป็นตัวอักษร
+              </div>
+              <div className="mt-1 font-semibold" style={{ color: INK }}>
+                {bahtText(gross)}
+              </div>
+            </div>
+
+            <table className="w-full border-collapse text-[9.5pt]">
+              <tbody>
+                <TotalRow label="รวมเงิน" sub="TOTAL AMOUNT" value={money(net)} />
+                <TotalRow label="หัก เงินมัดจำ" sub="DEPOSIT" value="—" />
+                <TotalRow
+                  label="ค่าดำเนินการ"
+                  sub="OPERATION FEE"
+                  rate="10%"
+                  value="0.00"
+                />
+                <TotalRow
+                  label="ภาษีมูลค่าเพิ่ม"
+                  sub="VAT"
+                  rate={`${rate}%`}
+                  value={money(vat)}
+                />
+                <tr style={{ backgroundColor: INK, color: "#fff" }}>
+                  <td className="px-3 py-2 font-semibold">
+                    ยอดเงินสุทธิ
+                    <span className="ml-1.5 text-[8pt] font-normal opacity-80">
+                      GRAND TOTAL
+                    </span>
+                  </td>
+                  <td className="px-1 py-2 text-center text-[8.5pt]" />
+                  <td className="px-3 py-2 text-right text-[11pt] font-bold tabular-nums">
+                    {money(gross)}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Sign-off */}
+          <div className="mt-10 grid grid-cols-2 gap-12 text-[9.5pt]">
+            <div>
+              <div className="text-[#4a5560]">ผู้รับเงิน</div>
+              <div className="h-[22mm]" />
+              <div
+                className="border-t pt-1.5 text-center text-[#4a5560]"
+                style={{ borderColor: RULE }}
+              >
+                Date {longDate(issued)}
+              </div>
+            </div>
+            <div>
+              <div className="text-[#4a5560]">
+                For and on behalf of ARTIVERGES NEXT Co., Ltd.
+              </div>
+              <div className="flex h-[22mm] items-end justify-center">
+                <Image
+                  src="/authorized-signature.jpg"
+                  alt="Authorized signature"
+                  width={655}
+                  height={425}
+                  // multiply drops the scan's white card onto the paper.
+                  className="mix-blend-multiply"
+                  style={{ width: "48mm", height: "auto" }}
+                />
+              </div>
+              <div
+                className="border-t pt-1.5 text-center text-[#4a5560]"
+                style={{ borderColor: RULE }}
+              >
+                Authorized Signatory
+              </div>
+            </div>
           </div>
         </div>
-        <div>
-          <div>For and on behalf of ARTIVERGES NEXT Co., Ltd.</div>
-          <div className="h-16 border-b border-dashed border-[#d9d9d9]" />
-          <div className="mt-2 text-center">Authorized Signatory</div>
-        </div>
       </div>
-    </div>
+    </>
+  );
+}
+
+function TotalRow({
+  label,
+  sub,
+  rate,
+  value,
+}: {
+  label: string;
+  sub: string;
+  rate?: string;
+  value: string;
+}) {
+  return (
+    <tr className="border-b" style={{ borderColor: RULE }}>
+      <td className="px-3 py-1.5">
+        {label}
+        <span className="ml-1.5 text-[8pt] text-[#6b7785]">{sub}</span>
+      </td>
+      <td className="px-1 py-1.5 text-center text-[8.5pt] text-[#6b7785]">
+        {rate ?? ""}
+      </td>
+      <td className="px-3 py-1.5 text-right tabular-nums">{value}</td>
+    </tr>
   );
 }
