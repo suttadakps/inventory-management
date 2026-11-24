@@ -795,6 +795,8 @@ export type ProjectPaymentItem = {
   docNo: string | null;
   /** The number "ออกเลขที่" would assign — next in that month's run. */
   nextDocNo: string;
+  /** False when `amount` is pre-VAT and the tax is added on the document. */
+  vatInclusive: boolean;
 };
 
 
@@ -852,7 +854,21 @@ export async function listProjectPayments(
     note: r.note,
     docNo: r.docNo,
     nextDocNo: months.get(monthKey(r.paidAt))!,
+    vatInclusive: r.vatInclusive,
   }));
+}
+
+/** Whether a งวด's recorded amount already contains its VAT. */
+export async function setPaymentVatInclusive(
+  projectId: string,
+  paymentId: string,
+  inclusive: boolean
+): Promise<boolean> {
+  const hit = await prisma.payment.updateMany({
+    where: { id: paymentId, projectId, direction: "incoming" },
+    data: { vatInclusive: inclusive },
+  });
+  return hit.count > 0;
 }
 
 /** Sets (or clears) the number printed on one งวด's documents. */
@@ -924,6 +940,8 @@ export type PaymentReceiptDetail = {
   installment: number;
   /** Recorded VAT, when the entry carried one. */
   vatAmount: number | null;
+  /** False when `amount` is the pre-VAT figure and VAT is added on top. */
+  vatInclusive: boolean;
   /** The number to print — the stored one, or the generated fallback. */
   docNo: string;
 };
@@ -950,6 +968,17 @@ export async function getProjectPaymentReceipt(
       note: true,
       vatAmount: true,
       docNo: true,
+      vatInclusive: true,
+    },
+  });
+
+  // The buyer is the project's client, which is where the name on the
+  // document comes from. Reading the identity off the payment's own client
+  // instead left the tax ID and address blank whenever a receipt had been
+  // keyed against the "ยังไม่ระบุลูกค้า" placeholder.
+  const buyer = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: {
       client: {
         select: {
           taxId: true,
@@ -975,14 +1004,15 @@ export async function getProjectPaymentReceipt(
     projectCode: project.code,
     clientName: project.clientName,
     siteAddress: project.address,
-    clientTaxId: payment.client?.taxId ?? null,
-    clientBillingAddress: payment.client?.billingAddress ?? null,
+    clientTaxId: buyer?.client?.taxId ?? null,
+    clientBillingAddress: buyer?.client?.billingAddress ?? null,
     clientContact:
-      [payment.client?.contactPerson, payment.client?.primaryPhone]
+      [buyer?.client?.contactPerson, buyer?.client?.primaryPhone]
         .filter(Boolean)
         .join(" · ") || null,
     installment: index + 1,
     vatAmount: payment.vatAmount ? payment.vatAmount.toNumber() : null,
+    vatInclusive: payment.vatInclusive,
     // Unissued documents preview the number they would take, so the sheet
     // is never printed with an empty No. box.
     docNo: payment.docNo ?? (await nextDocNo(payment.paidAt)),

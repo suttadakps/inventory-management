@@ -228,6 +228,27 @@ export async function setPaymentDocNoAction(
   return { ok: true };
 }
 
+/**
+ * Say whether a งวด's amount already contains its VAT. It decides what the
+ * document prints: inclusive backs the tax out of the amount, exclusive adds
+ * it on top and raises the grand total.
+ */
+export async function setPaymentVatInclusiveAction(
+  projectId: string,
+  paymentId: string,
+  inclusive: boolean
+): Promise<InlineResult> {
+  const user = await requireUser();
+  if (!(await ensureCanEditProject(user, projectId)))
+    return { ok: false, error: "ไม่มีสิทธิ์แก้ไขโปรเจคนี้" };
+
+  const ok = await repo.setPaymentVatInclusive(projectId, paymentId, inclusive);
+  if (!ok) return { ok: false, error: "ไม่พบรายการรับเงินนี้" };
+
+  revalidatePath(`/projects/${projectId}`);
+  return { ok: true };
+}
+
 /** Add a daily-log note to a project (text only). */
 export async function addProjectNoteAction(
   projectId: string,

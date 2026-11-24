@@ -8,6 +8,7 @@ import {
   addPaymentAction,
   deletePaymentAction,
   setPaymentDocNoAction,
+  setPaymentVatInclusiveAction,
 } from "@/lib/projects/actions";
 import type { ProjectPaymentItem } from "@/lib/projects/repository";
 import { formatBaht } from "@/lib/format";
@@ -271,6 +272,30 @@ export function ProjectPayments({
                               แก้ไข
                             </button>
                           </>
+                        )}
+                        {/* What the document does with VAT. */}
+                        <span className="ml-2 text-text-disabled">·</span>{" "}
+                        <span>
+                          {p.vatInclusive ? "ราคารวม VAT" : "ราคาไม่รวม VAT"}
+                        </span>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              startTransition(async () => {
+                                const res = await setPaymentVatInclusiveAction(
+                                  projectId,
+                                  p.id,
+                                  !p.vatInclusive
+                                );
+                                if (res.ok) router.refresh();
+                                else setError(res.error);
+                              })
+                            }
+                            className="ml-1.5 font-medium text-primary-600 hover:underline"
+                          >
+                            สลับ
+                          </button>
                         )}
                       </>
                     )}

@@ -9,6 +9,8 @@ export const metadata: Metadata = {
   title: "ใบเสร็จรับเงิน / ใบกำกับภาษี · ARTIVERGES NEXT",
 };
 
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
 /**
  * One payment milestone as the company's receipt / tax invoice, ready to
  * print or save as PDF. getContract applies the contract's own visibility
@@ -40,7 +42,12 @@ export default async function BillingDocPage({
         buyerAddress: contract.client.billingAddress,
         installment: index + 1,
         detail: m.percentage > 0 ? `${m.title} ${m.percentage}%` : m.title,
-        gross: m.amount,
+        // A milestone is a share of the quotation total, which already
+        // carries its tax, so the VAT comes back out of it.
+        net: round2(m.amount / (1 + contract.quotation.taxPct / 100)),
+        vat: round2(
+          m.amount - m.amount / (1 + contract.quotation.taxPct / 100)
+        ),
         vatRate: contract.quotation.taxPct,
       }}
     />

@@ -28,12 +28,13 @@ export default async function PaymentDocumentPage({
   const r = await getProjectPaymentReceipt(user, paymentId, id);
   if (!r) notFound();
 
-  // A recorded VAT figure settles the rate; otherwise assume the company's
-  // own rate, which is what every one of these documents has carried.
-  const vatRate =
-    r.vatAmount && r.vatAmount > 0
-      ? Math.round((r.vatAmount / (r.amount - r.vatAmount)) * 100)
-      : VAT_RATE;
+  // Whether the recorded amount already contains its VAT is a property of
+  // the payment: their filed documents run both ways.
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  const net = r.vatInclusive ? round2(r.amount / (1 + VAT_RATE / 100)) : r.amount;
+  const vat = r.vatInclusive
+    ? round2(r.amount - net)
+    : round2(net * (VAT_RATE / 100));
 
   return (
     <BillingDocument
@@ -46,8 +47,9 @@ export default async function PaymentDocumentPage({
         installment: r.installment,
         // The sheet describes the work, not the instalment number.
         detail: r.note ? `${r.projectName} · ${r.note}` : r.projectName,
-        gross: r.amount,
-        vatRate,
+        net,
+        vat,
+        vatRate: VAT_RATE,
       }}
     />
   );

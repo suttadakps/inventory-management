@@ -600,6 +600,10 @@ model Payment {
   /// the company's sequence counts documents issued, which no field here can
   /// infer. Blank falls back to a generated YYMM-NNN.
   docNo           String?          @map("doc_no")
+  /// Whether `amount` already contains the VAT. Their filed documents run
+  /// both ways — a receipt for 38,000 was inclusive, one for 3,090 was not —
+  /// so the document cannot assume either.
+  vatInclusive    Boolean          @default(true) @map("vat_inclusive")
   note            String?
   paidAt          DateTime         @default(now()) @map("paid_at") @db.Timestamptz(6)
   createdById     String?          @map("created_by") @db.Uuid

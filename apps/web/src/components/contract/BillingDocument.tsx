@@ -20,8 +20,10 @@ export type BillingDocData = {
   installment: number;
   /** The line description. */
   detail: string;
-  /** What the client owes in total — VAT included. */
-  gross: number;
+  /** The line amount, before VAT. */
+  net: number;
+  /** The VAT on it; 0 when the work is not taxed. */
+  vat: number;
   /** 7, or 0 when the amount carries no VAT. */
   vatRate: number;
 };
@@ -83,10 +85,9 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 export function BillingDocument({ data }: { data: BillingDocData }) {
   const issued = new Date(data.date);
   const rate = data.vatRate || 0;
-  const gross = data.gross;
-  const net =
-    rate > 0 ? Math.round((gross / (1 + rate / 100)) * 100) / 100 : gross;
-  const vat = Math.round((gross - net) * 100) / 100;
+  const net = data.net;
+  const vat = data.vat;
+  const gross = Math.round((net + vat) * 100) / 100;
 
   return (
     <>
