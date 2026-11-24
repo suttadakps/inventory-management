@@ -36,6 +36,8 @@ const COMPANY_ADDRESS_EN = [
 ];
 const COMPANY_PHONE = "0943419222";
 const COMPANY_EMAIL = "Artivergesnext@gmail.com";
+/** Who signs for the company — printed under both sign-off rules. */
+const AUTHORISED_NAME = "Suttada Keawchampasi";
 
 const money = (n: number) =>
   n.toLocaleString("en-US", {
@@ -313,9 +315,14 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
               <div className="h-[20mm]" />
               <div
                 className="border-t pt-1.5 text-center"
-                style={{ borderColor: RULE, color: MUTED }}
+                style={{ borderColor: RULE }}
               >
-                Date {longDate(issued)}
+                <div className="font-medium text-[#1f2933]">
+                  ( {AUTHORISED_NAME} )
+                </div>
+                <div className="mt-0.5 text-[8.5pt]" style={{ color: MUTED }}>
+                  Date {longDate(issued)}
+                </div>
               </div>
             </div>
             <div>
@@ -335,9 +342,14 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
               </div>
               <div
                 className="border-t pt-1.5 text-center"
-                style={{ borderColor: RULE, color: MUTED }}
+                style={{ borderColor: RULE }}
               >
-                Authorized Signatory
+                <div className="font-medium text-[#1f2933]">
+                  ( {AUTHORISED_NAME} )
+                </div>
+                <div className="mt-0.5 text-[8.5pt]" style={{ color: MUTED }}>
+                  Authorized Signatory
+                </div>
               </div>
             </div>
           </div>
