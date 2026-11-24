@@ -27,7 +27,8 @@ export type BillingDocData = {
 };
 
 const INK = "#0b5394";
-const RULE = "#c9d6e6";
+const RULE = "#c2cedd";
+const MUTED = "#5b6775";
 
 const COMPANY_ADDRESS_EN = [
   "23/71 Baan Phisan Pracha Uthit Village, Liap Thang Duan Road,",
@@ -48,21 +49,17 @@ const shortDate = (d: Date) =>
 const longDate = (d: Date) =>
   `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
 
-/** Label above a value on a hairline rule — the sheet's field, tidied up. */
-function Field({
-  label,
-  value,
-}: {
-  label: string;
-  value: React.ReactNode;
-}) {
+function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-baseline gap-2">
-      <span className="w-[58px] shrink-0 text-[8.5pt] uppercase tracking-wide text-[#6b7785]">
+      <span
+        className="w-[56px] shrink-0 text-[8pt] uppercase tracking-wide"
+        style={{ color: MUTED }}
+      >
         {label}
       </span>
       <span
-        className="min-w-0 flex-1 border-b border-dotted pb-[1px] font-medium"
+        className="min-w-0 flex-1 truncate border-b border-dotted pb-[1px] font-medium"
         style={{ borderColor: RULE, color: INK }}
       >
         {value}
@@ -72,16 +69,14 @@ function Field({
 }
 
 /**
- * The company's ใบเสร็จรับเงิน / ใบกำกับภาษี, sized for A4.
+ * The company's ใบเสร็จรับเงิน / ใบกำกับภาษี on a single A4 page.
  *
- * Every field the office's spreadsheet carries is here — the letterhead, the
- * Name / Address / Tax ID block, Head Office / Branch, the item table, the
- * baht text, and the five-row totals panel down to OPERATION FEE — but set
- * on a proper A4 page rather than a screenshot of a grid.
- *
- * The amount is VAT-inclusive: a contract's value comes from the quotation
- * total, which already carries its tax. The line is therefore shown net and
- * the VAT backed out, so GRAND TOTAL is what the client actually owes.
+ * Two constraints shape the layout. It must fit one page — the sheet is a
+ * flex column of exactly the printable height, with the sign-off pushed to
+ * the foot, so nothing can spill onto a second sheet. And it must survive
+ * printing with backgrounds turned off, which is the default in Safari: the
+ * emphasis is carried by rules and weight, never by a fill with light text
+ * on it, so the page reads the same either way.
  */
 export function BillingDocument({ data }: { data: BillingDocData }) {
   const issued = new Date(data.date);
@@ -95,28 +90,40 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
     <>
       <style>{`
         @page { size: A4 portrait; margin: 12mm; }
+        .billing-sheet { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         @media print {
-          html, body { background: #fff; }
-          .billing-sheet { width: auto; min-height: 0; box-shadow: none; margin: 0; padding: 0; }
+          html, body { background: #fff !important; }
+          .billing-shell { padding: 0 !important; background: #fff !important; display: block !important; }
+          .billing-sheet {
+            width: 186mm !important;
+            /* A hair under the 273mm printable height: exactly 273 can round
+               up by a pixel and throw the sign-off onto a second sheet. */
+            height: 271mm !important;
+            min-height: 0 !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            overflow: hidden !important;
+            box-shadow: none !important;
+            page-break-after: avoid;
+          }
         }
       `}</style>
 
-      <div className="flex justify-center bg-[#f1efe9] py-6 print:bg-white print:py-0">
+      <div className="billing-shell flex justify-center bg-[#eceae4] py-6">
         <div
-          /* A full A4 on screen; in print the @page margin supplies the
-             padding instead, so the content box is 186mm either way. */
-          className="billing-sheet min-h-[297mm] w-[210mm] bg-white p-[12mm] text-[10pt] leading-relaxed text-[#1f2933] shadow-2 print:shadow-none"
+          className="billing-sheet flex h-[297mm] w-[210mm] flex-col bg-white p-[12mm] text-[9.5pt] leading-normal text-[#1f2933]"
           style={{
             fontFamily: "Leelawadee, 'Leelawadee UI', Tahoma, sans-serif",
+            boxShadow: "0 2px 12px rgba(0,0,0,.12)",
           }}
         >
-          <div className="mb-4 flex justify-end print:hidden">
+          <div className="mb-3 flex justify-end print:hidden">
             <PrintButton />
           </div>
 
           {/* Letterhead */}
           <header
-            className="flex items-start justify-between gap-6 border-b-2 pb-3"
+            className="flex items-start justify-between gap-6 border-b-2 pb-2.5"
             style={{ borderColor: INK }}
           >
             <Image
@@ -125,11 +132,14 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
               width={620}
               height={154}
               priority
-              style={{ width: "54mm", height: "auto" }}
+              style={{ width: "50mm", height: "auto" }}
             />
-            <div className="text-right text-[8.5pt] leading-[1.45] text-[#4a5560]">
+            <div
+              className="text-right text-[8pt] leading-[1.4]"
+              style={{ color: MUTED }}
+            >
               <div
-                className="text-[11pt] font-bold leading-tight"
+                className="text-[10.5pt] font-bold leading-tight"
                 style={{ color: INK }}
               >
                 ARTIVERGES NEXT Co., Ltd.
@@ -145,21 +155,24 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
           </header>
 
           {/* Title */}
-          <div className="py-5 text-center">
+          <div className="py-3.5 text-center">
             <h1
-              className="text-[19pt] font-bold leading-tight"
+              className="text-[17pt] font-bold leading-tight"
               style={{ color: INK }}
             >
               ใบเสร็จรับเงิน / ใบกำกับภาษี
             </h1>
-            <div className="mt-0.5 text-[9.5pt] font-semibold uppercase tracking-[0.28em] text-[#6b7785]">
+            <div
+              className="mt-0.5 text-[8.5pt] font-semibold uppercase tracking-[0.3em]"
+              style={{ color: MUTED }}
+            >
               Receipt / Tax Invoice
             </div>
           </div>
 
           {/* Parties */}
           <section
-            className="grid grid-cols-[1fr_62mm] gap-x-8 gap-y-2 rounded border px-4 py-3"
+            className="grid grid-cols-[1fr_60mm] gap-x-7 gap-y-1.5 rounded border px-3.5 py-2.5"
             style={{ borderColor: RULE }}
           >
             <Field label="Name" value={data.buyerName} />
@@ -167,10 +180,10 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
             <Field label="Address" value={data.buyerAddress ?? " "} />
             <Field label="Date" value={shortDate(issued)} />
             <Field label="Tax ID" value={data.buyerTaxId ?? " "} />
-            <div className="flex items-baseline gap-4 text-[9pt]">
+            <div className="flex items-center gap-4 text-[8.5pt]">
               <span className="flex items-center gap-1.5">
                 <span
-                  className="flex h-[11px] w-[11px] items-center justify-center border text-[8pt] font-bold leading-none"
+                  className="flex h-[10px] w-[10px] items-center justify-center border text-[7pt] font-bold leading-none"
                   style={{ borderColor: INK, color: INK }}
                 >
                   ✕
@@ -179,7 +192,7 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
               </span>
               <span className="flex items-center gap-1.5">
                 <span
-                  className="h-[11px] w-[11px] border"
+                  className="h-[10px] w-[10px] border"
                   style={{ borderColor: RULE }}
                 />
                 Branch No.
@@ -187,53 +200,45 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
             </div>
           </section>
 
-          {/* Items */}
-          <table className="mt-4 w-full border-collapse text-[9.5pt]">
+          {/* Items. Rules carry the structure, so nothing depends on a fill. */}
+          <table className="mt-3.5 w-full border-collapse text-[9pt]">
             <thead>
-              <tr style={{ backgroundColor: INK, color: "#fff" }}>
-                <th className="w-[11mm] px-2 py-2 text-center font-semibold">
-                  No.
-                </th>
-                <th className="w-[20mm] px-2 py-2 text-center font-semibold">
+              <tr
+                className="border-y-2 text-[8.5pt] font-semibold uppercase tracking-wide"
+                style={{ borderColor: INK, color: INK }}
+              >
+                <th className="w-[10mm] px-1.5 py-1.5 text-center">No.</th>
+                <th className="w-[19mm] px-1.5 py-1.5 text-center">
                   Item Code
                 </th>
-                <th className="px-3 py-2 text-left font-semibold">
-                  Description
-                </th>
-                <th className="w-[18mm] px-2 py-2 text-center font-semibold">
-                  Quantity
-                </th>
-                <th className="w-[14mm] px-2 py-2 text-center font-semibold">
-                  Unit
-                </th>
-                <th className="w-[26mm] px-2 py-2 text-right font-semibold">
+                <th className="px-2.5 py-1.5 text-left">Description</th>
+                <th className="w-[17mm] px-1.5 py-1.5 text-center">Quantity</th>
+                <th className="w-[13mm] px-1.5 py-1.5 text-center">Unit</th>
+                <th className="w-[25mm] px-1.5 py-1.5 text-right">
                   Unit Price
                 </th>
-                <th className="w-[28mm] px-3 py-2 text-right font-semibold">
-                  Amount
-                </th>
+                <th className="w-[27mm] px-2.5 py-1.5 text-right">Amount</th>
               </tr>
             </thead>
             <tbody>
               <tr className="border-b" style={{ borderColor: RULE }}>
-                <td className="px-2 py-2 text-center align-top">1</td>
-                <td className="px-2 py-2 text-center align-top">
+                <td className="px-1.5 py-1.5 text-center align-top">1</td>
+                <td className="px-1.5 py-1.5 text-center align-top">
                   P{String(Math.max(1, data.installment)).padStart(2, "0")}
                 </td>
-                <td className="px-3 py-2 align-top">{data.detail}</td>
-                <td className="px-2 py-2 text-center align-top">1</td>
-                <td className="px-2 py-2 text-center align-top">LS.</td>
-                <td className="px-2 py-2 text-right align-top tabular-nums">
+                <td className="px-2.5 py-1.5 align-top">{data.detail}</td>
+                <td className="px-1.5 py-1.5 text-center align-top">1</td>
+                <td className="px-1.5 py-1.5 text-center align-top">LS.</td>
+                <td className="px-1.5 py-1.5 text-right align-top tabular-nums">
                   {money(net)}
                 </td>
-                <td className="px-3 py-2 text-right align-top tabular-nums">
+                <td className="px-2.5 py-1.5 text-right align-top tabular-nums">
                   {money(net)}
                 </td>
               </tr>
-              {/* Keeps the body the height of the filed original. */}
-              {Array.from({ length: 8 }).map((_, i) => (
+              {Array.from({ length: 5 }).map((_, i) => (
                 <tr key={i} className="border-b" style={{ borderColor: RULE }}>
-                  <td className="px-2 py-2">&nbsp;</td>
+                  <td className="px-1.5 py-1.5">&nbsp;</td>
                   <td /> <td /> <td /> <td /> <td /> <td />
                 </tr>
               ))}
@@ -241,20 +246,26 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
           </table>
 
           {/* Totals */}
-          <div className="mt-4 grid grid-cols-[1fr_78mm] gap-4">
+          <div className="mt-3.5 grid grid-cols-[1fr_76mm] gap-4">
             <div
-              className="rounded border px-4 py-3"
-              style={{ borderColor: RULE, backgroundColor: "#f7f8fa" }}
+              className="rounded border px-3.5 py-2.5"
+              style={{ borderColor: RULE }}
             >
-              <div className="text-[8.5pt] uppercase tracking-wide text-[#6b7785]">
+              <div
+                className="text-[8pt] uppercase tracking-wide"
+                style={{ color: MUTED }}
+              >
                 จำนวนเงินเป็นตัวอักษร
               </div>
-              <div className="mt-1 font-semibold" style={{ color: INK }}>
+              <div
+                className="mt-1 text-[10pt] font-semibold"
+                style={{ color: INK }}
+              >
                 {bahtText(gross)}
               </div>
             </div>
 
-            <table className="w-full border-collapse text-[9.5pt]">
+            <table className="w-full border-collapse text-[9pt]">
               <tbody>
                 <TotalRow label="รวมเงิน" sub="TOTAL AMOUNT" value={money(net)} />
                 <TotalRow label="หัก เงินมัดจำ" sub="DEPOSIT" value="—" />
@@ -270,15 +281,24 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
                   rate={`${rate}%`}
                   value={money(vat)}
                 />
-                <tr style={{ backgroundColor: INK, color: "#fff" }}>
-                  <td className="px-3 py-2 font-semibold">
+                <tr className="border-t-2" style={{ borderColor: INK }}>
+                  <td
+                    className="px-2.5 pt-2 font-bold"
+                    style={{ color: INK }}
+                  >
                     ยอดเงินสุทธิ
-                    <span className="ml-1.5 text-[8pt] font-normal opacity-80">
+                    <span
+                      className="ml-1.5 text-[7.5pt] font-normal"
+                      style={{ color: MUTED }}
+                    >
                       GRAND TOTAL
                     </span>
                   </td>
-                  <td className="px-1 py-2 text-center text-[8.5pt]" />
-                  <td className="px-3 py-2 text-right text-[11pt] font-bold tabular-nums">
+                  <td className="px-1 pt-2" />
+                  <td
+                    className="px-2.5 pt-2 text-right text-[12pt] font-bold tabular-nums"
+                    style={{ color: INK }}
+                  >
                     {money(gross)}
                   </td>
                 </tr>
@@ -286,36 +306,36 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
             </table>
           </div>
 
-          {/* Sign-off */}
-          <div className="mt-10 grid grid-cols-2 gap-12 text-[9.5pt]">
+          {/* Sign-off, pinned to the foot of the page. */}
+          <div className="mt-auto grid grid-cols-2 gap-14 pt-6 text-[9pt]">
             <div>
-              <div className="text-[#4a5560]">ผู้รับเงิน</div>
-              <div className="h-[22mm]" />
+              <div style={{ color: MUTED }}>ผู้รับเงิน</div>
+              <div className="h-[20mm]" />
               <div
-                className="border-t pt-1.5 text-center text-[#4a5560]"
-                style={{ borderColor: RULE }}
+                className="border-t pt-1.5 text-center"
+                style={{ borderColor: RULE, color: MUTED }}
               >
                 Date {longDate(issued)}
               </div>
             </div>
             <div>
-              <div className="text-[#4a5560]">
+              <div style={{ color: MUTED }}>
                 For and on behalf of ARTIVERGES NEXT Co., Ltd.
               </div>
-              <div className="flex h-[22mm] items-end justify-center">
+              {/* Height-constrained so the scan can never run over the rule. */}
+              <div className="flex h-[20mm] items-end justify-center overflow-hidden">
                 <Image
                   src="/authorized-signature.jpg"
                   alt="Authorized signature"
                   width={655}
                   height={425}
-                  // multiply drops the scan's white card onto the paper.
                   className="mix-blend-multiply"
-                  style={{ width: "48mm", height: "auto" }}
+                  style={{ height: "17mm", width: "auto" }}
                 />
               </div>
               <div
-                className="border-t pt-1.5 text-center text-[#4a5560]"
-                style={{ borderColor: RULE }}
+                className="border-t pt-1.5 text-center"
+                style={{ borderColor: RULE, color: MUTED }}
               >
                 Authorized Signatory
               </div>
@@ -340,14 +360,19 @@ function TotalRow({
 }) {
   return (
     <tr className="border-b" style={{ borderColor: RULE }}>
-      <td className="px-3 py-1.5">
+      <td className="px-2.5 py-1.5">
         {label}
-        <span className="ml-1.5 text-[8pt] text-[#6b7785]">{sub}</span>
+        <span className="ml-1.5 text-[7.5pt]" style={{ color: MUTED }}>
+          {sub}
+        </span>
       </td>
-      <td className="px-1 py-1.5 text-center text-[8.5pt] text-[#6b7785]">
+      <td
+        className="px-1 py-1.5 text-center text-[8pt]"
+        style={{ color: MUTED }}
+      >
         {rate ?? ""}
       </td>
-      <td className="px-3 py-1.5 text-right tabular-nums">{value}</td>
+      <td className="px-2.5 py-1.5 text-right tabular-nums">{value}</td>
     </tr>
   );
 }
