@@ -99,53 +99,57 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
 
   return (
     <>
+      {/*
+        Print geometry is the base, and the on-screen A4 preview is the
+        override. Doing it the other way round meant the printed page
+        depended on a stack of !important resets beating Tailwind's
+        utilities — and when they did not, the sheet kept its 297mm screen
+        height plus the wrapper's padding and ran onto a second sheet.
+        This way the worst a missed rule costs is a plainer preview.
+      */}
       <style>{`
         @page { size: A4 portrait; margin: 12mm; }
-        .billing-sheet { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        /* On a window too narrow for a full A4, shrink the sheet rather than
-           let it run off the side. zoom reflows the box, so the grey margin
-           around it stays correct — a transform would leave a gap. */
-        @media screen and (max-width: 900px) { .billing-sheet { zoom: 0.8; } }
-        @media screen and (max-width: 740px) { .billing-sheet { zoom: 0.62; } }
-        @media screen and (max-width: 560px) { .billing-sheet { zoom: 0.46; } }
-        @media print {
-          html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
-          /* Nothing here may carry a height of its own. @page already fixes
-             the paper; a sheet sized to the full printable area, a 100vh
-             minimum or a stray padding each add up to a second sheet. Let
-             the content set its own height and it cannot overflow — it runs
-             to about two thirds of a page. */
+        .billing-shell { display: block; background: #fff; }
+        .billing-sheet {
+          width: 186mm;
+          margin: 0 auto;
+          padding: 0;
+          background: #fff;
+          font-family: Leelawadee, 'Leelawadee UI', Tahoma, sans-serif;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        /* If the content ever does outgrow a page, it must break between
+           blocks rather than through the middle of the totals. */
+        .billing-sheet table,
+        .billing-sheet section,
+        .billing-sheet header,
+        .billing-sheet .no-split { break-inside: avoid; page-break-inside: avoid; }
+        @media screen {
           .billing-shell {
-            display: block !important;
-            min-height: 0 !important;
-            height: auto !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            background: #fff !important;
-            overflow: visible !important;
+            background: #eceae4;
+            padding: 24px 16px;
+            min-height: 100vh;
+            overflow: auto;
           }
           .billing-sheet {
-            width: auto !important;
-            min-height: 0 !important;
-            height: auto !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            overflow: visible !important;
-            box-shadow: none !important;
+            width: 210mm;
+            min-height: 297mm;
+            padding: 12mm;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 2px 12px rgba(0,0,0,.12);
           }
+          /* Too narrow for a full A4: shrink rather than run off the side.
+             zoom reflows the box, so the grey margin stays correct. */
+          @media (max-width: 900px) { .billing-sheet { zoom: 0.8; } }
+          @media (max-width: 740px) { .billing-sheet { zoom: 0.62; } }
+          @media (max-width: 560px) { .billing-sheet { zoom: 0.46; } }
         }
       `}</style>
 
-      {/* overflow-auto rather than clipping: a window narrower than the
-          sheet should scroll to the rest of it, not cut it off. */}
-      <div className="billing-shell flex min-h-screen justify-center overflow-auto bg-[#eceae4] py-6">
-        <div
-          className="billing-sheet flex h-[297mm] w-[210mm] flex-col bg-white p-[12mm] text-[9.5pt] leading-normal text-[#1f2933]"
-          style={{
-            fontFamily: "Leelawadee, 'Leelawadee UI', Tahoma, sans-serif",
-            boxShadow: "0 2px 12px rgba(0,0,0,.12)",
-          }}
-        >
+      <div className="billing-shell">
+        <div className="billing-sheet text-[9.5pt] leading-normal text-[#1f2933]">
           <div className="mb-3 flex justify-end print:hidden">
             <PrintButton />
           </div>
@@ -265,7 +269,7 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
                   {money(net)}
                 </td>
               </tr>
-              {Array.from({ length: 5 }).map((_, i) => (
+              {Array.from({ length: 3 }).map((_, i) => (
                 <tr key={i} className="border-b" style={{ borderColor: RULE }}>
                   <td className="px-1.5 py-1.5">&nbsp;</td>
                   <td /> <td /> <td /> <td /> <td /> <td />
@@ -275,7 +279,7 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
           </table>
 
           {/* Totals */}
-          <div className="mt-3.5 grid grid-cols-[1fr_76mm] gap-4">
+          <div className="no-split mt-3.5 grid grid-cols-[1fr_76mm] gap-4">
             <div
               className="rounded border px-3.5 py-2.5"
               style={{ borderColor: RULE }}
@@ -337,8 +341,8 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
 
           {/* Sign-off, pinned to the foot of the page. */}
           {/* mt-auto pins this to the foot of the A4 preview on screen; in
-              print the sheet has no fixed height, so a plain gap sets it. */}
-          <div className="mt-auto grid grid-cols-2 gap-14 pt-6 text-[9pt] print:mt-0 print:pt-16">
+              print the sheet has no fixed height, so the padding sets it. */}
+          <div className="no-split mt-auto grid grid-cols-2 gap-14 pt-14 text-[9pt]">
             <SignOff heading="ผู้รับเงิน" caption={`Date ${longDate(issued)}`} />
             <SignOff
               heading="For and on behalf of ARTIVERGES NEXT Co., Ltd."
