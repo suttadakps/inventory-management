@@ -225,7 +225,7 @@ export function MilestonesPanel({
                   {/* Opened in a new tab: the print view is a document, not a
                       step in editing the schedule. */}
                   <a
-                    href={`/contracts/${contractId}/billing/${m.id}`}
+                    href={`/billing/contract/${contractId}/${m.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="rounded-sm border border-border px-2 py-1 text-caption font-medium text-primary-700 hover:bg-primary-100"

@@ -303,7 +303,7 @@ export function ProjectPayments({
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <Link
-                    href={`/projects/${projectId}/payments/${p.id}/print`}
+                    href={`/billing/${projectId}/${p.id}`}
                     target="_blank"
                     className="whitespace-nowrap text-caption text-primary-600 hover:underline"
                   >

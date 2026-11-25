@@ -94,6 +94,12 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
       <style>{`
         @page { size: A4 portrait; margin: 12mm; }
         .billing-sheet { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        /* On a window too narrow for a full A4, shrink the sheet rather than
+           let it run off the side. zoom reflows the box, so the grey margin
+           around it stays correct — a transform would leave a gap. */
+        @media screen and (max-width: 900px) { .billing-sheet { zoom: 0.8; } }
+        @media screen and (max-width: 740px) { .billing-sheet { zoom: 0.62; } }
+        @media screen and (max-width: 560px) { .billing-sheet { zoom: 0.46; } }
         @media print {
           html, body { background: #fff !important; }
           /* The document lives inside the app shell, whose own padding would
@@ -121,7 +127,9 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
         }
       `}</style>
 
-      <div className="billing-shell flex justify-center bg-[#eceae4] py-6">
+      {/* overflow-auto rather than clipping: a window narrower than the
+          sheet should scroll to the rest of it, not cut it off. */}
+      <div className="billing-shell flex min-h-screen justify-center overflow-auto bg-[#eceae4] py-6">
         <div
           className="billing-sheet flex h-[297mm] w-[210mm] flex-col bg-white p-[12mm] text-[9.5pt] leading-normal text-[#1f2933]"
           style={{
