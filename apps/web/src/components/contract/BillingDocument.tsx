@@ -53,9 +53,17 @@ const shortDate = (d: Date) =>
 const longDate = (d: Date) =>
   `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
 
+/**
+ * A labelled value on a hairline rule.
+ *
+ * min-w-0 on the row matters: a grid item sizes to its content by default,
+ * so a long client address would widen the left column and shove No. and
+ * Date off the edge of the paper. The value wraps rather than truncating —
+ * an address clipped mid-way is worse than one on two lines.
+ */
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex items-baseline gap-2">
+    <div className="flex min-w-0 items-baseline gap-2">
       <span
         className="w-[56px] shrink-0 text-[8pt] uppercase tracking-wide"
         style={{ color: MUTED }}
@@ -63,7 +71,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
         {label}
       </span>
       <span
-        className="min-w-0 flex-1 truncate border-b border-dotted pb-[1px] font-medium"
+        className="min-w-0 flex-1 break-words border-b border-dotted pb-[1px] font-medium"
         style={{ borderColor: RULE, color: INK }}
       >
         {value}
@@ -101,27 +109,28 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
         @media screen and (max-width: 740px) { .billing-sheet { zoom: 0.62; } }
         @media screen and (max-width: 560px) { .billing-sheet { zoom: 0.46; } }
         @media print {
-          html, body { background: #fff !important; }
-          /* The document lives inside the app shell, whose own padding would
-             otherwise eat into the printable area and push the sign-off onto
-             a second sheet. Pinning the shell to the page box takes every
-             ancestor's spacing out of the calculation. */
+          html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+          /* Nothing here may carry a height of its own. @page already fixes
+             the paper; a sheet sized to the full printable area, a 100vh
+             minimum or a stray padding each add up to a second sheet. Let
+             the content set its own height and it cannot overflow — it runs
+             to about two thirds of a page. */
           .billing-shell {
-            position: fixed !important;
-            inset: 0 !important;
             display: block !important;
+            min-height: 0 !important;
+            height: auto !important;
             margin: 0 !important;
             padding: 0 !important;
             background: #fff !important;
-            overflow: hidden !important;
+            overflow: visible !important;
           }
           .billing-sheet {
-            width: 100% !important;
-            height: 100% !important;
+            width: auto !important;
             min-height: 0 !important;
-            padding: 0 !important;
+            height: auto !important;
             margin: 0 !important;
-            overflow: hidden !important;
+            padding: 0 !important;
+            overflow: visible !important;
             box-shadow: none !important;
           }
         }
@@ -192,7 +201,7 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
 
           {/* Parties */}
           <section
-            className="grid grid-cols-[1fr_60mm] gap-x-7 gap-y-1.5 rounded border px-3.5 py-2.5"
+            className="grid grid-cols-[minmax(0,1fr)_56mm] gap-x-7 gap-y-1.5 rounded border px-3.5 py-2.5"
             style={{ borderColor: RULE }}
           >
             <Field label="Name" value={data.buyerName} />
@@ -200,7 +209,7 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
             <Field label="Address" value={data.buyerAddress ?? " "} />
             <Field label="Date" value={shortDate(issued)} />
             <Field label="Tax ID" value={data.buyerTaxId ?? " "} />
-            <div className="flex items-center gap-4 text-[8.5pt]">
+            <div className="flex min-w-0 items-center gap-3 whitespace-nowrap text-[8.5pt]">
               <span className="flex items-center gap-1.5">
                 <span
                   className="flex h-[10px] w-[10px] items-center justify-center border text-[7pt] font-bold leading-none"
@@ -327,7 +336,9 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
           </div>
 
           {/* Sign-off, pinned to the foot of the page. */}
-          <div className="mt-auto grid grid-cols-2 gap-14 pt-6 text-[9pt]">
+          {/* mt-auto pins this to the foot of the A4 preview on screen; in
+              print the sheet has no fixed height, so a plain gap sets it. */}
+          <div className="mt-auto grid grid-cols-2 gap-14 pt-6 text-[9pt] print:mt-0 print:pt-16">
             <SignOff heading="ผู้รับเงิน" caption={`Date ${longDate(issued)}`} />
             <SignOff
               heading="For and on behalf of ARTIVERGES NEXT Co., Ltd."
