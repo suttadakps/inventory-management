@@ -61,7 +61,7 @@ export default async function WhtDetailPage({
         </Link>
         <div className="flex items-center gap-3">
           <Link
-            href={`/wht/${id}/print`}
+            href={`/billing/wht/${id}`}
             target="_blank"
             className="inline-flex h-9 items-center rounded-md border border-primary-700 px-3 text-body-sm font-medium text-primary-700 hover:bg-primary-100"
           >
