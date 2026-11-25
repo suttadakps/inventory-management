@@ -96,18 +96,27 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
         .billing-sheet { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         @media print {
           html, body { background: #fff !important; }
-          .billing-shell { padding: 0 !important; background: #fff !important; display: block !important; }
+          /* The document lives inside the app shell, whose own padding would
+             otherwise eat into the printable area and push the sign-off onto
+             a second sheet. Pinning the shell to the page box takes every
+             ancestor's spacing out of the calculation. */
+          .billing-shell {
+            position: fixed !important;
+            inset: 0 !important;
+            display: block !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+            overflow: hidden !important;
+          }
           .billing-sheet {
-            width: 186mm !important;
-            /* A hair under the 273mm printable height: exactly 273 can round
-               up by a pixel and throw the sign-off onto a second sheet. */
-            height: 271mm !important;
+            width: 100% !important;
+            height: 100% !important;
             min-height: 0 !important;
             padding: 0 !important;
             margin: 0 !important;
             overflow: hidden !important;
             box-shadow: none !important;
-            page-break-after: avoid;
           }
         }
       `}</style>
