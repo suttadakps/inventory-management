@@ -604,6 +604,10 @@ model Payment {
   /// both ways — a receipt for 38,000 was inclusive, one for 3,090 was not —
   /// so the document cannot assume either.
   vatInclusive    Boolean          @default(true) @map("vat_inclusive")
+  /// ภาษีหัก ณ ที่จ่าย the client deducted before paying. `amount` is the cash
+  /// that arrived; the tax invoice bills `amount + whtAmount`, which is what
+  /// the client's own ทวิ 50 and the sales-tax report show.
+  whtAmount       Decimal          @default(0) @map("wht_amount") @db.Decimal(14, 2)
   note            String?
   paidAt          DateTime         @default(now()) @map("paid_at") @db.Timestamptz(6)
   createdById     String?          @map("created_by") @db.Uuid

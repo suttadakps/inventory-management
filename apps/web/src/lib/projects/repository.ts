@@ -797,6 +797,8 @@ export type ProjectPaymentItem = {
   nextDocNo: string;
   /** False when `amount` is pre-VAT and the tax is added on the document. */
   vatInclusive: boolean;
+  /** ภาษีหัก ณ ที่จ่าย the client kept back; 0 when none was deducted. */
+  whtAmount: number;
 };
 
 
@@ -855,7 +857,27 @@ export async function listProjectPayments(
     docNo: r.docNo,
     nextDocNo: months.get(monthKey(r.paidAt))!,
     vatInclusive: r.vatInclusive,
+    whtAmount: r.whtAmount.toNumber(),
   }));
+}
+
+/**
+ * The tax a client withheld from one งวด.
+ *
+ * Stored beside the cash rather than folded into it: the ledger has to show
+ * what actually arrived, while the tax invoice has to show what was billed,
+ * and only this figure reconciles the two.
+ */
+export async function setPaymentWht(
+  projectId: string,
+  paymentId: string,
+  whtAmount: number
+): Promise<boolean> {
+  const hit = await prisma.payment.updateMany({
+    where: { id: paymentId, projectId, direction: "incoming" },
+    data: { whtAmount },
+  });
+  return hit.count > 0;
 }
 
 /** Whether a งวด's recorded amount already contains its VAT. */
@@ -942,6 +964,8 @@ export type PaymentReceiptDetail = {
   vatAmount: number | null;
   /** False when `amount` is the pre-VAT figure and VAT is added on top. */
   vatInclusive: boolean;
+  /** ภาษีหัก ณ ที่จ่าย the client kept back; the document bills it back in. */
+  whtAmount: number;
   /** The number to print — the stored one, or the generated fallback. */
   docNo: string;
 };
@@ -969,6 +993,7 @@ export async function getProjectPaymentReceipt(
       vatAmount: true,
       docNo: true,
       vatInclusive: true,
+      whtAmount: true,
     },
   });
 
@@ -1013,6 +1038,7 @@ export async function getProjectPaymentReceipt(
     installment: index + 1,
     vatAmount: payment.vatAmount ? payment.vatAmount.toNumber() : null,
     vatInclusive: payment.vatInclusive,
+    whtAmount: payment.whtAmount.toNumber(),
     // Unissued documents preview the number they would take, so the sheet
     // is never printed with an empty No. box.
     docNo: payment.docNo ?? (await nextDocNo(payment.paidAt)),

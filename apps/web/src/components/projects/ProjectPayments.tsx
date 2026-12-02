@@ -9,6 +9,7 @@ import {
   deletePaymentAction,
   setPaymentDocNoAction,
   setPaymentVatInclusiveAction,
+  setPaymentWhtAction,
 } from "@/lib/projects/actions";
 import type { ProjectPaymentItem } from "@/lib/projects/repository";
 import { formatBaht } from "@/lib/format";
@@ -31,6 +32,19 @@ const METHOD_TH: Record<string, string> = {
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
 
+/**
+ * The 3% a client normally withholds, worked back from the cash received.
+ *
+ * On a VAT-inclusive bill the tax is 3% of the pre-VAT amount, so the cash
+ * that lands is net × (1.07 − 0.03): 5,148 received means 4,950 of work and
+ * 148.50 withheld. On a VAT-exclusive entry the recorded amount is already
+ * the pre-VAT figure, so the tax is simply 3% of it.
+ */
+function suggestWht(p: ProjectPaymentItem): number {
+  const base = p.vatInclusive ? p.amount / 1.04 : p.amount;
+  return Math.round(base * 3) / 100;
+}
+
 export function ProjectPayments({
   projectId,
   payments,
@@ -51,8 +65,19 @@ export function ProjectPayments({
   const [error, setError] = useState<string | null>(null);
   const [editingNo, setEditingNo] = useState<string | null>(null);
   const [docNo, setDocNo] = useState("");
+  const [editingWht, setEditingWht] = useState<string | null>(null);
+  const [wht, setWht] = useState("");
 
   const total = payments.reduce((s, p) => s + p.amount, 0);
+
+  const saveWht = (paymentId: string, value: number) =>
+    startTransition(async () => {
+      const res = await setPaymentWhtAction(projectId, paymentId, value);
+      if (res.ok) {
+        setEditingWht(null);
+        router.refresh();
+      } else setError(res.error);
+    });
 
   const saveDocNo = (paymentId: string, value?: string) =>
     startTransition(async () => {
@@ -295,6 +320,81 @@ export function ProjectPayments({
                             className="ml-1.5 font-medium text-primary-600 hover:underline"
                           >
                             สลับ
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  {/* What the client withheld. The row above is the cash that
+                      arrived; this is what makes it add up to the bill. */}
+                  <div className="mt-0.5 text-caption text-text-secondary">
+                    {editingWht === p.id ? (
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          inputMode="decimal"
+                          value={wht}
+                          onChange={(e) => setWht(e.target.value)}
+                          placeholder="ยอดหัก ณ ที่จ่าย"
+                          autoFocus
+                          className="h-8 w-32 rounded-md border border-[#e2ddd0] bg-white px-2 text-caption text-text-primary focus:border-primary-600 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setWht(String(suggestWht(p)))}
+                          className="font-medium text-primary-600 hover:underline"
+                        >
+                          หัก 3%
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => saveWht(p.id, Number(wht) || 0)}
+                          className="rounded-md bg-primary-700 px-2.5 py-1 font-medium text-white"
+                        >
+                          บันทึก
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingWht(null)}
+                          className="px-1 text-text-secondary"
+                        >
+                          ยกเลิก
+                        </button>
+                      </span>
+                    ) : (
+                      <>
+                        {p.whtAmount > 0 ? (
+                          <>
+                            หัก ณ ที่จ่าย{" "}
+                            <span className="text-text-primary">
+                              {formatBaht(p.whtAmount, true)}
+                            </span>{" "}
+                            · ยอดบิล{" "}
+                            <span className="text-text-primary">
+                              {formatBaht(p.amount + p.whtAmount, true)}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-text-disabled">
+                            ไม่ถูกหัก ณ ที่จ่าย
+                          </span>
+                        )}
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingWht(p.id);
+                              setWht(
+                                p.whtAmount > 0
+                                  ? String(p.whtAmount)
+                                  : String(suggestWht(p))
+                              );
+                            }}
+                            className="ml-2 font-medium text-primary-600 hover:underline"
+                          >
+                            แก้ไข
                           </button>
                         )}
                       </>

@@ -33,11 +33,16 @@ export default async function BillingDocumentPage({
   const r = await getProjectPaymentReceipt(user, paymentId, projectId);
   if (!r) notFound();
 
-  // Whether the recorded amount already contains its VAT is a property of
-  // the payment: their filed documents run both ways.
-  const net = r.vatInclusive ? round2(r.amount / (1 + VAT_RATE / 100)) : r.amount;
+  // The document bills what was invoiced, not what landed in the bank: a
+  // client who withholds 3% pays less than the bill, and the receipt still
+  // has to add up to the bill.
+  const billed = round2(r.amount + r.whtAmount);
+
+  // Whether that figure already contains its VAT is a property of the
+  // payment: their filed documents run both ways.
+  const net = r.vatInclusive ? round2(billed / (1 + VAT_RATE / 100)) : billed;
   const vat = r.vatInclusive
-    ? round2(r.amount - net)
+    ? round2(billed - net)
     : round2(net * (VAT_RATE / 100));
 
   return (
@@ -49,7 +54,10 @@ export default async function BillingDocumentPage({
         buyerTaxId: r.clientTaxId,
         buyerAddress: r.clientBillingAddress ?? r.siteAddress,
         installment: r.installment,
-        detail: r.note ? `${r.projectName} · ${r.note}` : r.projectName,
+        // The office writes the งวด on the line, not the project — "เบิกงวดที่
+        // 1 ค่าดำเนินงานแล้วเสร็จ 30%" — so the note stands alone when there
+        // is one, and the project name only fills in when there is not.
+        detail: r.note?.trim() || r.projectName,
         net,
         vat,
         vatRate: VAT_RATE,

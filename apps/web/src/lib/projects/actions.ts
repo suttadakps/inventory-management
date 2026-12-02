@@ -249,6 +249,36 @@ export async function setPaymentVatInclusiveAction(
   return { ok: true };
 }
 
+/**
+ * Record the ภาษีหัก ณ ที่จ่าย a client deducted from one งวด.
+ *
+ * The recorded amount stays the cash that arrived; this is what the client
+ * kept back, so the tax invoice can bill the figure that was actually
+ * invoiced — 5,148 received on a 5,296.50 bill means 148.50 here.
+ */
+export async function setPaymentWhtAction(
+  projectId: string,
+  paymentId: string,
+  whtAmount: number
+): Promise<InlineResult> {
+  const user = await requireUser();
+  if (!(await ensureCanEditProject(user, projectId)))
+    return { ok: false, error: "ไม่มีสิทธิ์แก้ไขโปรเจคนี้" };
+
+  if (!Number.isFinite(whtAmount) || whtAmount < 0)
+    return { ok: false, error: "จำนวนภาษีหัก ณ ที่จ่ายไม่ถูกต้อง" };
+
+  const ok = await repo.setPaymentWht(
+    projectId,
+    paymentId,
+    Math.round(whtAmount * 100) / 100
+  );
+  if (!ok) return { ok: false, error: "ไม่พบรายการรับเงินนี้" };
+
+  revalidatePath(`/projects/${projectId}`);
+  return { ok: true };
+}
+
 /** Add a daily-log note to a project (text only). */
 export async function addProjectNoteAction(
   projectId: string,
