@@ -6,9 +6,12 @@ export const translations = {
       about: "About",
       services: "Services",
       portfolio: "Portfolio",
+      articles: "Articles",
       contact: "Contact",
       refer: "Refer a Project",
       referShort: "Refer",
+      openMenu: "Open menu",
+      closeMenu: "Close menu",
     },
     hero: {
       eyebrow: "Construction · Renovation · Interior Fit-Out",
@@ -140,6 +143,12 @@ export const translations = {
       title: "Full construction turnkey service",
       body: "From concept to completion, we deliver architecture, interior fit-out, renovation, and construction with precision, transparency, and craftsmanship. Every project is managed end-to-end by one dedicated team.",
     },
+    clients: {
+      eyebrow: "Track Record",
+      title: "Projects we have worked in",
+      body: "From a single condominium unit to a shopping-centre skywalk, our team has delivered across residential, commercial, retail and hospitality sites in Bangkok.",
+      note: "Project and venue names are listed as a record of where our work was carried out.",
+    },
     portfolio: {
       eyebrow: "Project Portfolio",
       title: "A selection of recent work",
@@ -181,9 +190,12 @@ export const translations = {
       about: "เกี่ยวกับเรา",
       services: "บริการ",
       portfolio: "ผลงาน",
+      articles: "บทความ",
       contact: "ติดต่อเรา",
       refer: "แนะนำงาน",
       referShort: "แนะนำงาน",
+      openMenu: "เปิดเมนู",
+      closeMenu: "ปิดเมนู",
     },
     hero: {
       eyebrow: "ก่อสร้าง · รีโนเวท · ตกแต่งภายใน",
@@ -315,6 +327,12 @@ export const translations = {
       title: "บริการก่อสร้างครบวงจรแบบเทิร์นคีย์",
       body: "ตั้งแต่แนวคิดจนถึงงานแล้วเสร็จ เราส่งมอบงานสถาปัตยกรรม ตกแต่งภายใน รีโนเวท และก่อสร้าง ด้วยความแม่นยำ โปร่งใส และฝีมือประณีต ทุกโครงการบริหารจัดการแบบครบวงจรโดยทีมงานเดียว",
     },
+    clients: {
+      eyebrow: "ประสบการณ์ของเรา",
+      title: "โครงการที่เราเข้าไปทำงาน",
+      body: "ตั้งแต่ห้องคอนโดเพียงห้องเดียว ไปจนถึงสกายวอล์กของศูนย์การค้า ทีมงานของเราส่งมอบงานมาแล้วทั้งโครงการที่พักอาศัย อาคารพาณิชย์ ร้านค้า และสถานบันเทิงทั่วกรุงเทพฯ",
+      note: "รายชื่อโครงการและสถานที่ด้านบนคือพื้นที่ที่เราเข้าไปดำเนินงานจริง",
+    },
     portfolio: {
       eyebrow: "ผลงานของเรา",
       title: "ผลงานคัดสรรล่าสุด",
@@ -355,9 +373,12 @@ export const translations = {
       about: "关于我们",
       services: "服务项目",
       portfolio: "作品集",
+      articles: "文章",
       contact: "联系我们",
       refer: "推荐项目",
       referShort: "推荐",
+      openMenu: "打开菜单",
+      closeMenu: "关闭菜单",
     },
     hero: {
       eyebrow: "建筑施工 · 翻新改造 · 室内装修",
@@ -482,6 +503,12 @@ export const translations = {
       eyebrow: "Artiverges Next",
       title: "全方位建筑交钥匙服务",
       body: "从概念到完工，我们提供建筑设计、室内装修、翻新改造与施工服务，以精准、透明和精湛工艺完成每一步。每个项目均由同一支专属团队全程管理，一站到底。",
+    },
+    clients: {
+      eyebrow: "过往业绩",
+      title: "我们承接过的项目",
+      body: "从单套公寓到购物中心天桥，我们的团队在曼谷完成了住宅、商业、零售与餐饮娱乐等多类型场所的工程。",
+      note: "以上项目与场所名称为我们实际施工的地点记录。",
     },
     portfolio: {
       eyebrow: "项目作品集",

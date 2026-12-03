@@ -19,10 +19,19 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
     name: "Aspire Pinklao",
     type: { en: "Interior Design", th: "งานออกแบบตกแต่งภายใน", zh: "室内设计" },
     image: "/marketing/project-aspire-pinklao.jpg",
+    gallery: [
+      "/marketing/project-aspire-pinklao-living.jpg",
+      "/marketing/project-aspire-pinklao-workspace.jpg",
+      "/marketing/project-aspire-pinklao-media-wall.jpg",
+      "/marketing/project-aspire-pinklao-kitchen.jpg",
+      "/marketing/project-aspire-pinklao-bedroom.jpg",
+      "/marketing/project-aspire-pinklao-bathroom.jpg",
+    ],
+    isRender: true,
     overview: {
-      en: "Condo K'nut brings the timeless elegance of Mid-Century Modern design into contemporary living. Clean silhouettes, rich wood textures, and thoughtfully curated details come together to create a sophisticated yet inviting atmosphere.",
-      th: "คอนโดคุณนัทนำเสนอความหรูหราเหนือกาลเวลาของสไตล์ Mid-Century Modern สู่การใช้ชีวิตร่วมสมัย รูปทรงที่เรียบง่าย พื้นผิวไม้ที่อบอุ่น และรายละเอียดที่คัดสรรมาอย่างพิถีพิถัน ผสมผสานกันจนเกิดเป็นบรรยากาศที่ทั้งหรูหราและอบอุ่นชวนให้เข้าไปพักผ่อน",
-      zh: "Condo K'nut 将永恒优雅的中世纪现代风格带入当代生活。简洁的轮廓、丰富的木质纹理与精心挑选的细节相互融合，营造出既精致又温馨的氛围。",
+      en: "Condo K'nut brings the timeless elegance of Mid-Century Modern design into contemporary living, shown here as 3D visualizations. Clean silhouettes, rich wood textures, and thoughtfully curated details come together to create a sophisticated yet inviting atmosphere.",
+      th: "คอนโดคุณนัทนำเสนอความหรูหราเหนือกาลเวลาของสไตล์ Mid-Century Modern สู่การใช้ชีวิตร่วมสมัย นำเสนอเป็นภาพจำลอง 3 มิติ รูปทรงที่เรียบง่าย พื้นผิวไม้ที่อบอุ่น และรายละเอียดที่คัดสรรมาอย่างพิถีพิถัน ผสมผสานกันจนเกิดเป็นบรรยากาศที่ทั้งหรูหราและอบอุ่นชวนให้เข้าไปพักผ่อน",
+      zh: "Condo K'nut 将永恒优雅的中世纪现代风格带入当代生活，此处以3D效果图呈现。简洁的轮廓、丰富的木质纹理与精心挑选的细节相互融合，营造出既精致又温馨的氛围。",
     },
     highlights: [
       {
@@ -696,7 +705,7 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
   },
   {
     slug: "supalai-107",
-    name: "Supalai 107",
+    name: "Supalai Sukhumvit 107",
     type: {
       en: "Built-In & Interior Fit-Out",
       th: "งานบิ้วท์อินและตกแต่งภายใน",
@@ -715,9 +724,9 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
       "/marketing/project-supalai107-dining-symmetric.jpg",
     ],
     overview: {
-      en: "Built-in furniture and interior fit-out for a 1-bedroom, 1-bathroom unit at Supalai, Room 107 — designed to make the most of a compact footprint with warm wood tones and brass lighting accents.",
-      th: "งานบิ้วท์อินและตกแต่งภายในสำหรับคอนโดขนาด 1 ห้องนอน 1 ห้องน้ำ ที่โครงการศุภาลัย ห้อง 107 ออกแบบให้ใช้พื้นที่คุ้มค่า ผสานโทนไม้อบอุ่นและไฟส่องสว่างสไตล์ทองเหลือง",
-      zh: "为Supalai公寓107号房（一房一卫）打造的定制家具与室内装修工程，通过温润木质色调与黄铜灯饰细节，充分利用紧凑的空间。",
+      en: "Built-in furniture and interior fit-out for a 1-bedroom, 1-bathroom unit at Supalai Sukhumvit 107 — designed to make the most of a compact footprint with warm wood tones and brass lighting accents.",
+      th: "งานบิ้วท์อินและตกแต่งภายในสำหรับคอนโดขนาด 1 ห้องนอน 1 ห้องน้ำ ที่โครงการศุภาลัย สุขุมวิท 107 ออกแบบให้ใช้พื้นที่คุ้มค่า ผสานโทนไม้อบอุ่นและไฟส่องสว่างสไตล์ทองเหลือง",
+      zh: "为Supalai Sukhumvit 107公寓单位（一房一卫）打造的定制家具与室内装修工程，通过温润木质色调与黄铜灯饰细节，充分利用紧凑的空间。",
     },
     highlights: [
       {
@@ -766,6 +775,80 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
           en: "A marble-top built-in TV console paired with a neatly concealed laundry and storage nook.",
           th: "ตู้วางทีวีท็อปหินอ่อนบิลท์อิน พร้อมมุมซักล้างที่จัดเก็บอย่างเป็นระเบียบ",
           zh: "大理石台面定制电视柜，搭配整洁收纳的洗衣与储物角落。",
+        },
+      },
+    ],
+  },
+  {
+    slug: "the-room-sukhumvit-49",
+    name: "The Room Sukhumvit 49",
+    type: {
+      en: "Interior Design",
+      th: "งานออกแบบตกแต่งภายใน",
+      zh: "室内设计",
+    },
+    image: "/marketing/project-theroom49.jpg",
+    gallery: [
+      "/marketing/project-theroom49-tv-wall.jpg",
+      "/marketing/project-theroom49-entry-living.jpg",
+      "/marketing/project-theroom49-lounge.jpg",
+      "/marketing/project-theroom49-bedroom-1.jpg",
+      "/marketing/project-theroom49-bedroom-2.jpg",
+      "/marketing/project-theroom49-bedroom-workspace.jpg",
+    ],
+    isRender: true,
+    overview: {
+      en: "Interior design for a condominium unit at The Room Sukhumvit 49, shown here as 3D visualizations. Warm wood tones are paired with marble and full-height built-in joinery to get the most out of every square metre.",
+      th: "งานออกแบบตกแต่งภายในคอนโดที่โครงการ The Room สุขุมวิท 49 นำเสนอเป็นภาพจำลอง 3 มิติ ผสมผสานโทนไม้อบอุ่นเข้ากับหินอ่อน พร้อมงานบิลท์อินสูงจรดเพดาน เพื่อใช้ทุกตารางเมตรได้อย่างคุ้มค่าที่สุด",
+      zh: "The Room 素坤逸49号公寓单位的室内设计方案，此处以3D效果图呈现。温润木质色调搭配大理石与通顶定制柜体，让每一平方米都物尽其用。",
+    },
+    highlights: [
+      {
+        title: {
+          en: "Marble TV Feature Wall",
+          th: "ผนังทีวีหินอ่อน",
+          zh: "大理石电视背景墙",
+        },
+        description: {
+          en: "A grey marble panel wall with concealed LED lighting and a recessed soundbar niche, flanked by full-height built-in cabinetry.",
+          th: "ผนังหินอ่อนโทนเทาพร้อมไฟ LED ซ่อนแสงและช่องวางซาวด์บาร์ ขนาบด้วยตู้บิลท์อินสูงจรดเพดานทั้งสองข้าง",
+          zh: "灰色大理石饰面墙搭配隐藏式LED灯带与嵌入式音响壁龛，两侧配以通顶定制柜体。",
+        },
+      },
+      {
+        title: {
+          en: "Warm Wood Bedroom Suite",
+          th: "ห้องนอนโทนไม้อบอุ่น",
+          zh: "暖木色卧室空间",
+        },
+        description: {
+          en: "A wood-panelled headboard wall, linen-textured built-in wardrobes, and a backlit vanity mirror over a stone-top dresser.",
+          th: "ผนังหัวเตียงบุไม้ ตู้เสื้อผ้าบิลท์อินผิวลายผ้า และกระจกแต่งตัวไฟส่องรอบขอบเหนือโต๊ะเครื่องแป้งท็อปหิน",
+          zh: "木饰面床头墙、亚麻质感定制衣柜，以及石材台面梳妆台上方的背光化妆镜。",
+        },
+      },
+      {
+        title: {
+          en: "Integrated Workspace & Storage",
+          th: "มุมทำงานและระบบจัดเก็บ",
+          zh: "整合式工作区与收纳",
+        },
+        description: {
+          en: "A desk set against the window, built-in display shelving with concealed lighting, and fluted glass partitions that divide without closing the space in.",
+          th: "โต๊ะทำงานริมหน้าต่าง ชั้นโชว์บิลท์อินพร้อมไฟซ่อน และฉากกั้นกระจกลายริ้วที่แบ่งพื้นที่โดยไม่ทำให้อึดอัด",
+          zh: "临窗工作台、带隐藏灯光的定制展示层架，以及竖纹玻璃隔断，在分隔空间的同时不显封闭。",
+        },
+      },
+      {
+        title: {
+          en: "Open-Plan Living & Kitchen",
+          th: "ห้องนั่งเล่นและครัวแบบเปิด",
+          zh: "开放式客厅与厨房",
+        },
+        description: {
+          en: "The living zone flows through to the kitchen and balcony, keeping sightlines open across the whole unit.",
+          th: "พื้นที่นั่งเล่นเชื่อมต่อไปยังครัวและระเบียง เปิดมุมมองให้ต่อเนื่องกันทั่วทั้งห้อง",
+          zh: "客厅区域自然延伸至厨房与阳台，让整个单位的视线保持通透连贯。",
         },
       },
     ],

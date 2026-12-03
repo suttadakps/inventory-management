@@ -60,3 +60,13 @@ body {
   --color-text-secondary: #a9b7d9;
   --color-text-disabled: #5c6a94;
 }
+
+/*
+ * The logo artwork is dark navy, which reads on the light pages (articles).
+ * Flip it to white only where the surface behind it is dark — inside the
+ * dark marketing theme, or on an always-dark panel such as the footer.
+ */
+.marketing-dark .logo-adaptive,
+.logo-on-dark {
+  filter: brightness(0) invert(1);
+}

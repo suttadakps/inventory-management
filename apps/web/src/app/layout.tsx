@@ -1,12 +1,16 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { headers } from "next/headers";
+import { Analytics } from "@vercel/analytics/next";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
-import { LanguageProvider } from "@/lib/marketing/language-context";
+import { SITE_URL } from "@/lib/marketing/seo";
+import { HTML_LANG, isLocale } from "@/lib/marketing/locales";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "ARTIVERGES NEXT",
   description: "Internal ERP & Construction Management Platform",
   manifest: "/manifest.json",
@@ -19,6 +23,9 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
     title: "ARTIVERGES NEXT",
   },
+  // The ERP pages inherit this; the public marketing pages opt back in to
+  // indexing with their own `robots` block.
+  robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {
@@ -29,16 +36,23 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Only the marketing pages are localised; the ERP stays Thai, as before.
+  const pathname = (await headers()).get("x-pathname") ?? "";
+  const segment = pathname.split("/")[1];
+  const lang = isLocale(segment) ? HTML_LANG[segment] : "th";
+
   return (
-    <html lang="th" className={inter.variable}>
+    <html lang={lang} className={inter.variable}>
       <body className="min-h-screen bg-bg text-text-primary antialiased">
         <ServiceWorkerRegister />
-        <LanguageProvider>{children}</LanguageProvider>
+        {children}
+        {/* Visitor counts, including which social post (UTM) brought each visit. */}
+        <Analytics />
       </body>
     </html>
   );

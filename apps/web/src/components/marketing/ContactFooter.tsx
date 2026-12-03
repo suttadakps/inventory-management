@@ -28,13 +28,13 @@ export function ContactFooter() {
 
           <div className="mt-9 space-y-4">
             <a
-              href="mailto:artivergesnext@gmail.com"
+              href="mailto:suttada@artivergesnext.com"
               className="group flex items-center gap-3 text-h2 font-semibold text-white transition-colors hover:text-accent-100"
             >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/70 transition-colors duration-300 group-hover:bg-accent-600 group-hover:text-white">
                 <Mail className="h-5 w-5" strokeWidth={1.75} />
               </span>
-              artivergesnext@gmail.com
+              suttada@artivergesnext.com
             </a>
             <a
               href="tel:+66943419222"
@@ -54,7 +54,7 @@ export function ContactFooter() {
             alt="Artiverges Next"
             width={180}
             height={24}
-            className="h-5 w-auto brightness-0 invert"
+            className="logo-on-dark h-5 w-auto"
           />
           <div className="flex items-center gap-4">
             <p className="text-body-sm text-white/50">{copyright}</p>
