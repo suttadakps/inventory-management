@@ -970,6 +970,25 @@ export type PaymentReceiptDetail = {
   docNo: string;
 };
 
+/** The name a client row carries while nobody has been identified. */
+const UNNAMED_CLIENT = "ยังไม่ระบุลูกค้า";
+/** What the office writes in the buyer box when there is no named buyer. */
+const CASH_BUYER = "เงินสด";
+
+type BuyerIdentity = {
+  name: string;
+  taxId: string | null;
+  billingAddress: string | null;
+  primaryPhone: string | null;
+  contactPerson: string | null;
+};
+
+/** The client, unless it is the placeholder standing in for nobody. */
+function named(c: BuyerIdentity | null | undefined): BuyerIdentity | null {
+  if (!c) return null;
+  return c.name.trim() === UNNAMED_CLIENT ? null : c;
+}
+
 /** Single incoming payment + enough project/client context to print a receipt. */
 export async function getProjectPaymentReceipt(
   user: CurrentUser,
@@ -994,18 +1013,27 @@ export async function getProjectPaymentReceipt(
       docNo: true,
       vatInclusive: true,
       whtAmount: true,
+      // One งวด of a project can be billed to someone other than the
+      // project's client — a cash sale run through the same job — so the
+      // payment's own client wins when it names anybody.
+      client: {
+        select: {
+          name: true,
+          taxId: true,
+          billingAddress: true,
+          primaryPhone: true,
+          contactPerson: true,
+        },
+      },
     },
   });
 
-  // The buyer is the project's client, which is where the name on the
-  // document comes from. Reading the identity off the payment's own client
-  // instead left the tax ID and address blank whenever a receipt had been
-  // keyed against the "ยังไม่ระบุลูกค้า" placeholder.
-  const buyer = await prisma.project.findUnique({
+  const projectBuyer = await prisma.project.findUnique({
     where: { id: projectId },
     select: {
       client: {
         select: {
+          name: true,
           taxId: true,
           billingAddress: true,
           primaryPhone: true,
@@ -1019,6 +1047,12 @@ export async function getProjectPaymentReceipt(
   if (index === -1) return null;
   const payment = payments[index]!;
 
+  // Who the document is made out to: the งวด's own client first, then the
+  // project's. Either can be the "ยังไม่ระบุลูกค้า" placeholder, which is
+  // not a buyer — a receipt with no named buyer is a cash sale, and the
+  // office writes เงินสด in that box.
+  const buyer = named(payment.client) ?? named(projectBuyer?.client) ?? null;
+
   return {
     id: payment.id,
     amount: payment.amount.toNumber(),
@@ -1027,14 +1061,13 @@ export async function getProjectPaymentReceipt(
     note: payment.note,
     projectName: project.name,
     projectCode: project.code,
-    clientName: project.clientName,
+    clientName: buyer?.name ?? CASH_BUYER,
     siteAddress: project.address,
-    clientTaxId: buyer?.client?.taxId ?? null,
-    clientBillingAddress: buyer?.client?.billingAddress ?? null,
+    clientTaxId: buyer?.taxId ?? null,
+    clientBillingAddress: buyer?.billingAddress ?? null,
     clientContact:
-      [buyer?.client?.contactPerson, buyer?.client?.primaryPhone]
-        .filter(Boolean)
-        .join(" · ") || null,
+      [buyer?.contactPerson, buyer?.primaryPhone].filter(Boolean).join(" · ") ||
+      null,
     installment: index + 1,
     vatAmount: payment.vatAmount ? payment.vatAmount.toNumber() : null,
     vatInclusive: payment.vatInclusive,
