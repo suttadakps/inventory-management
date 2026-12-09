@@ -168,6 +168,13 @@ export const translations = {
       eyebrow: "Refer a Project",
       title: "Refer a Project to Us",
       body: "If you know someone looking for a construction, renovation, or interior fit-out contractor, refer them to Artiverges Next here. Our team will follow up and coordinate every step.",
+      rewardTitle: "Earn a 3% referral fee",
+      rewardBody: "For every referred project that goes ahead, you receive 3% of the contract value, paid after the client pays the first installment. Agents, brokers and past clients are all welcome.",
+      steps: [
+        "Send us the client's project through the form below",
+        "Our team contacts the client, visits the site and prepares the design and quote",
+        "Once the client signs and pays the first installment, we pay your 3% fee",
+      ],
     },
     referralForm: {
       referrerName: "Referrer Name / Partner *",
@@ -352,6 +359,13 @@ export const translations = {
       eyebrow: "แนะนำงาน",
       title: "แนะนำงานให้เรา",
       body: "หากคุณรู้จักใครที่กำลังมองหาผู้รับเหมาก่อสร้าง รีโนเวท หรือตกแต่งภายใน แนะนำงานให้ Artiverges Next ได้ที่นี่ ทีมงานของเราจะติดต่อกลับ และประสานงานทุกขั้นตอน",
+      rewardTitle: "รับค่าแนะนำ 3%",
+      rewardBody: "ทุกงานที่แนะนำแล้วลูกค้าตกลงจ้าง รับค่าแนะนำ 3% ของมูลค่างานตามสัญญา จ่ายหลังลูกค้าชำระงวดแรก นายหน้า เอเจนต์ และลูกค้าเก่า แนะนำได้ทุกคน",
+      steps: [
+        "ส่งข้อมูลงานของลูกค้าผ่านแบบฟอร์มด้านล่าง",
+        "ทีมติดต่อลูกค้า ดูหน้างาน และเสนอแบบกับราคา",
+        "เมื่อลูกค้าเซ็นสัญญาและชำระงวดแรก เราจ่ายค่าแนะนำ 3% ให้คุณ",
+      ],
     },
     referralForm: {
       referrerName: "ชื่อผู้แนะนำ / พาร์ทเนอร์ *",
@@ -529,6 +543,13 @@ export const translations = {
       eyebrow: "推荐项目",
       title: "推荐项目给我们",
       body: "如果您认识正在寻找建筑施工、翻新改造或室内装修承包商的朋友，欢迎在这里推荐给 Artiverges Next。我们的团队会尽快跟进并协调各个环节。",
+      rewardTitle: "推荐成功可获 3% 推荐费",
+      rewardBody: "每个推荐并成交的项目，您可获得合同金额 3% 的推荐费，在客户支付首期款后支付。房产中介、代理和老客户均可推荐。",
+      steps: [
+        "通过下方表格提交客户的项目信息",
+        "我们的团队联系客户、实地勘察并提供设计与报价",
+        "客户签约并支付首期款后，我们向您支付 3% 推荐费",
+      ],
     },
     referralForm: {
       referrerName: "推荐人 / 合作伙伴姓名 *",
