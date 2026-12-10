@@ -43,6 +43,10 @@ export function BoqFlatEditor({
   const [clientName, setClientName] = useState(doc.clientName ?? "");
   const [docDate, setDocDate] = useState(doc.docDate ?? "");
   const [proposer, setProposer] = useState(doc.proposerName ?? "");
+  // Buyer identity and เลขที่ — the ใบเสนอราคา form prints all three.
+  const [docNo, setDocNo] = useState(doc.docNo ?? "");
+  const [clientTaxId, setClientTaxId] = useState(doc.clientTaxId ?? "");
+  const [clientAddress, setClientAddress] = useState(doc.clientAddress ?? "");
   const [vat, setVat] = useState(doc.vatEnabled);
   const [wht, setWht] = useState(doc.whtEnabled);
   const [fee, setFee] = useState(doc.feeEnabled);
@@ -181,6 +185,45 @@ export function BoqFlatEditor({
               onChange={(e) => setClientName(e.target.value)}
               onBlur={() => saveHeader({ clientName: clientName.trim() })}
               placeholder="ชื่อลูกค้า"
+              className="h-10 w-full rounded-md border border-[#e2ddd0] bg-white px-3 text-body-sm text-text-primary focus:border-primary-600 focus:outline-none"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="text-caption text-text-secondary">
+              เลขที่ / Quotation No.
+            </span>
+            <input
+              value={docNo}
+              disabled={!editable}
+              onChange={(e) => setDocNo(e.target.value)}
+              onBlur={() => saveHeader({ docNo: docNo.trim() })}
+              placeholder={doc.nextDocNo}
+              className="h-10 w-full rounded-md border border-[#e2ddd0] bg-white px-3 text-body-sm text-text-primary focus:border-primary-600 focus:outline-none"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="text-caption text-text-secondary">
+              เลขประจำตัวผู้เสียภาษี
+            </span>
+            <input
+              value={clientTaxId}
+              disabled={!editable}
+              onChange={(e) => setClientTaxId(e.target.value)}
+              onBlur={() => saveHeader({ clientTaxId: clientTaxId.trim() })}
+              placeholder="ของลูกค้า"
+              className="h-10 w-full rounded-md border border-[#e2ddd0] bg-white px-3 text-body-sm text-text-primary focus:border-primary-600 focus:outline-none"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="text-caption text-text-secondary">
+              ที่อยู่ลูกค้า
+            </span>
+            <input
+              value={clientAddress}
+              disabled={!editable}
+              onChange={(e) => setClientAddress(e.target.value)}
+              onBlur={() => saveHeader({ clientAddress: clientAddress.trim() })}
+              placeholder="ที่อยู่สำหรับออกเอกสาร"
               className="h-10 w-full rounded-md border border-[#e2ddd0] bg-white px-3 text-body-sm text-text-primary focus:border-primary-600 focus:outline-none"
             />
           </label>

@@ -268,6 +268,12 @@ model Boq {
   paymentSchedule Json?           @map("payment_schedule")
   site            String?
   clientName      String?         @map("client_name")
+  /// Buyer identity for the ใบเสนอราคา form. A BOQ raised against a project
+  /// falls back to that project's client; a standalone one carries its own.
+  clientTaxId     String?         @map("client_tax_id")
+  clientAddress   String?         @map("client_address")
+  /// เลขที่ on the quotation, DDMMYYYY-NN. Theirs to set, like the receipt's.
+  docNo           String?         @map("doc_no")
   docDate         DateTime?       @map("doc_date") @db.Date
   extractions     BoqExtraction[]
   lineItems       BoqItem[]       @relation("BoqLineItems")

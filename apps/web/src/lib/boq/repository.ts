@@ -662,7 +662,12 @@ export type BoqFlatLine = {
   total: number;
 };
 
-export type BoqMilestone = { label: string; percent: number };
+export type BoqMilestone = {
+  label: string;
+  percent: number;
+  /** What the งวด is paid against, printed beside it on the quotation. */
+  note?: string;
+};
 
 function parseMilestones(value: unknown): BoqMilestone[] {
   if (!Array.isArray(value)) return [];
@@ -670,8 +675,37 @@ function parseMilestones(value: unknown): BoqMilestone[] {
     .map((m) => ({
       label: typeof m?.label === "string" ? m.label : "",
       percent: Number(m?.percent) || 0,
+      note: typeof m?.note === "string" ? m.note : undefined,
     }))
     .filter((m) => m.label !== "" || m.percent !== 0);
+}
+
+/** The DDMMYYYY a date's quotations run under. */
+function quoteDateKey(date: Date): string {
+  const dd = String(date.getUTCDate()).padStart(2, "0");
+  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+  return `${dd}${mm}${date.getUTCFullYear()}`;
+}
+
+/**
+ * The next เลขที่ for a quotation dated `date` — DDMMYYYY-NN.
+ *
+ * Counts numbers already issued that day rather than quotations drafted:
+ * a draft that never went out must not take a number with it.
+ */
+export async function nextQuoteNo(date: Date): Promise<string> {
+  const prefix = quoteDateKey(date);
+  const rows = await prisma.boq.findMany({
+    where: { docNo: { startsWith: `${prefix}-` } },
+    select: { docNo: true },
+  });
+
+  let highest = 0;
+  for (const r of rows) {
+    const n = parseInt((r.docNo ?? "").slice(prefix.length + 1), 10);
+    if (Number.isFinite(n) && n > highest) highest = n;
+  }
+  return `${prefix}-${String(highest + 1).padStart(2, "0")}`;
 }
 
 export type BoqFlatDoc = {
@@ -687,7 +721,14 @@ export type BoqFlatDoc = {
   milestones: BoqMilestone[];
   site: string | null;
   clientName: string | null;
+  /** Buyer identity for the form: the BOQ's own, else the project's client. */
+  clientTaxId: string | null;
+  clientAddress: string | null;
   docDate: string | null;
+  /** เลขที่ as issued; null until one is set. */
+  docNo: string | null;
+  /** The number "ออกเลขที่" would assign — next in that date's run. */
+  nextDocNo: string;
   project: { id: string; name: string; code: string; clientName: string } | null;
   /** Prices as typed into the editor, before any 3% gross-up. */
   lines: BoqFlatLine[];
@@ -716,7 +757,9 @@ export async function getBoqFlat(
           id: true,
           name: true,
           code: true,
-          client: { select: { name: true } },
+          client: {
+            select: { name: true, taxId: true, billingAddress: true },
+          },
         },
       },
       lineItems: { orderBy: { sortOrder: "asc" } },
@@ -769,7 +812,13 @@ export async function getBoqFlat(
     milestones: parseMilestones(b.paymentSchedule),
     site: b.site,
     clientName: b.clientName,
+    // Typed on the BOQ when it has one — a standalone quote has no project
+    // to read from — otherwise the project's client.
+    clientTaxId: b.clientTaxId ?? b.project?.client.taxId ?? null,
+    clientAddress: b.clientAddress ?? b.project?.client.billingAddress ?? null,
     docDate: b.docDate ? b.docDate.toISOString().slice(0, 10) : null,
+    docNo: b.docNo,
+    nextDocNo: await nextQuoteNo(b.docDate ?? new Date()),
     project: b.project
       ? {
           id: b.project.id,
@@ -854,6 +903,9 @@ export type BoqHeaderPatch = Partial<{
   milestones: BoqMilestone[];
   site: string;
   clientName: string;
+  clientTaxId: string;
+  clientAddress: string;
+  docNo: string;
   docDate: string | null;
 }>;
 
@@ -873,6 +925,11 @@ export async function updateBoqHeader(
   }
   if (patch.site !== undefined) data.site = patch.site;
   if (patch.clientName !== undefined) data.clientName = patch.clientName;
+  if (patch.clientTaxId !== undefined) data.clientTaxId = patch.clientTaxId;
+  if (patch.clientAddress !== undefined) {
+    data.clientAddress = patch.clientAddress;
+  }
+  if (patch.docNo !== undefined) data.docNo = patch.docNo;
   if (patch.docDate !== undefined) {
     data.docDate = patch.docDate ? new Date(patch.docDate) : null;
   }
