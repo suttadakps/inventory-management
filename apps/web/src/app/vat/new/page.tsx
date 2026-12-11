@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { getCompany } from "@/lib/company";
 import { requireUser } from "@/lib/auth/session";
 import { canManageVat } from "@/lib/vat/permissions";
 import { computeVatTotals } from "@/lib/vat/repository";
@@ -32,6 +33,7 @@ export default async function VatNewPage({
   searchParams: Promise<{ year?: string; month?: string }>;
 }) {
   const user = await requireUser();
+  const company = await getCompany();
   if (!canManageVat(user.role)) notFound();
 
   const sp = await searchParams;
@@ -67,6 +69,7 @@ export default async function VatNewPage({
           สร้างแบบ ภ.พ.30 — {MONTHS_TH[month - 1]} {year}
         </h2>
         <VatFilingForm
+          payerTaxId={company.taxId}
           mode="create"
           initial={initial}
           sourceNote="ยอดขาย/ยอดซื้อดึงจากรายการรับเงินและบันทึกต้นทุนที่ติ๊ก “มี VAT” ในเดือนนี้โดยอัตโนมัติ — ตรวจสอบและแก้ไขก่อนบันทึกได้"

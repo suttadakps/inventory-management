@@ -5,7 +5,7 @@ import { formatBaht } from "@/lib/format";
 import { bahtText } from "@/lib/wht/bahtText";
 import { PrintButton } from "@/components/boq/PrintButton";
 import { TaxIdBoxes } from "@/components/wht/TaxIdBoxes";
-import { COMPANY_NAME, COMPANY_ADDRESS } from "@/lib/company";
+import type { CompanyProfile } from "@/lib/company";
 
 const dateFmt = new Intl.DateTimeFormat("en-GB", {
   day: "2-digit",
@@ -19,9 +19,6 @@ const WITHHOLDING_LABELS: Record<string, string> = {
   "3": "ออกให้ครั้งเดียว",
   "4": "อื่นๆ",
 };
-
-/** Who signs for the company when the certificate names no one else. */
-const AUTHORISED_NAME = "Suttada Keawchampasi";
 
 function Checkbox({ checked }: { checked: boolean }) {
   return <span className="cbox">{checked ? "✓" : ""}</span>;
@@ -69,8 +66,14 @@ function IncomeRowValues({
  * Revenue Department, so nothing here is dropped to make it fit — the type is
  * set small and tight instead, which is how the printed form reads anyway.
  */
-export function WhtCertificateDocument({ cert }: { cert: WhtCertificateItem }) {
-  const signer = cert.signerName?.trim() || AUTHORISED_NAME;
+export function WhtCertificateDocument({
+  cert,
+  company,
+}: {
+  cert: WhtCertificateItem;
+  company: CompanyProfile;
+}) {
+  const signer = cert.signerName?.trim() || company.authorisedName;
 
   return (
     <>
@@ -191,8 +194,8 @@ export function WhtCertificateDocument({ cert }: { cert: WhtCertificateItem }) {
                 <TaxIdBoxes value={cert.payerTaxId} />
               </span>
             </div>
-            <div>ชื่อ {COMPANY_NAME}</div>
-            <div>ที่อยู่ {COMPANY_ADDRESS}</div>
+            <div>ชื่อ {company.nameTh}</div>
+            <div>ที่อยู่ {company.addressTh.join(" ")}</div>
           </div>
 
           <div className="box mb-1.5">
@@ -353,7 +356,7 @@ export function WhtCertificateDocument({ cert }: { cert: WhtCertificateItem }) {
               <span className="pb-1">ลงชื่อ</span>
               <span className="sigline">
                 <Image
-                  src="/authorized-signature.jpg"
+                  src={company.signatureUrl}
                   alt=""
                   width={655}
                   height={425}

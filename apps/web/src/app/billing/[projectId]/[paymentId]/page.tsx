@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { getCompany } from "@/lib/company";
 import { requireUser } from "@/lib/auth/session";
 import { getProjectPaymentReceipt } from "@/lib/projects/repository";
 import { BillingDocument } from "@/components/contract/BillingDocument";
@@ -47,6 +48,7 @@ export default async function BillingDocumentPage({
 
   return (
     <BillingDocument
+      company={await getCompany()}
       data={{
         docNo: r.docNo,
         date: r.date,

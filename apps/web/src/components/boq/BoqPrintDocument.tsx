@@ -2,7 +2,7 @@ import Image from "next/image";
 
 import type { BoqFlatDoc, BoqMilestone } from "@/lib/boq/repository";
 import { bahtText } from "@/lib/wht/bahtText";
-import { COMPANY_TAX_ID } from "@/lib/company";
+import type { CompanyProfile } from "@/lib/company";
 import { PrintButton } from "@/components/boq/PrintButton";
 import { computeQuote, round2 } from "@/lib/boq/quote-math";
 
@@ -34,17 +34,6 @@ const INK = "#0b5394";
 const RULE = "#c2cedd";
 const MUTED = "#5b6775";
 
-/** The letterhead, as the template's own header block spells it. */
-const COMPANY_ADDRESS_TH = [
-  "23/71 หมู่บ้าน บ้านพิศาล ประชาอุทิศ",
-  "ถนนเลียบทางด่วน แขวงทุ่งครุ เขตทุ่งครุ",
-  "กรุงเทพมหานคร 10140",
-];
-const COMPANY_PHONE = "0943419222";
-const COMPANY_EMAIL = "Suttada@artivergesnext.com";
-const BANK_LINE =
-  "234-8-609389 ธนาคารกสิกรไทย บริษัทอาร์ติเวอร์จ เน๊กส์ จำกัด";
-const COMPANY_NAME_TH = "บริษัท อาร์ติเวอร์จ เน๊กส์ จำกัด";
 
 const money = (n: number) =>
   n.toLocaleString("en-US", {
@@ -94,7 +83,13 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
  * lines — so the table head repeats and the blocks that must not be split
  * are marked rather than the page being forced to one sheet.
  */
-export function BoqPrintDocument({ doc }: { doc: BoqFlatDoc }) {
+export function BoqPrintDocument({
+  doc,
+  company,
+}: {
+  doc: BoqFlatDoc;
+  company: CompanyProfile;
+}) {
   const issued = doc.docDate ? new Date(doc.docDate) : new Date();
   const client = doc.clientName || doc.project?.clientName || "";
   const schedule = doc.milestones.length > 0 ? doc.milestones : DEFAULT_SCHEDULE;
@@ -166,7 +161,7 @@ export function BoqPrintDocument({ doc }: { doc: BoqFlatDoc }) {
             style={{ borderColor: INK }}
           >
             <Image
-              src="/artiverges-next-logo.png"
+              src={company.logoUrl}
               alt="ARTIVERGES NEXT"
               width={620}
               height={154}
@@ -181,14 +176,14 @@ export function BoqPrintDocument({ doc }: { doc: BoqFlatDoc }) {
                 className="text-[10.5pt] font-bold leading-tight"
                 style={{ color: INK }}
               >
-                {COMPANY_NAME_TH}
+                {company.nameTh}
               </div>
-              <div>{COMPANY_TAX_ID}</div>
-              {COMPANY_ADDRESS_TH.map((line) => (
+              <div>{company.taxId}</div>
+              {company.addressTh.map((line) => (
                 <div key={line}>{line}</div>
               ))}
               <div>
-                {COMPANY_PHONE} &nbsp;·&nbsp; {COMPANY_EMAIL}
+                {company.phone} &nbsp;·&nbsp; {company.email}
               </div>
             </div>
           </header>
@@ -360,7 +355,7 @@ export function BoqPrintDocument({ doc }: { doc: BoqFlatDoc }) {
             <div className="font-semibold" style={{ color: INK }}>
               ช่องทางชำระ
             </div>
-            <div className="tabular-nums">{BANK_LINE}</div>
+            <div className="tabular-nums">{company.bankLine}</div>
           </div>
 
           {/* Instalments */}
@@ -418,10 +413,10 @@ export function BoqPrintDocument({ doc }: { doc: BoqFlatDoc }) {
               </div>
             </div>
             <div>
-              <div style={{ color: MUTED }}>ในนาม {COMPANY_NAME_TH}</div>
+              <div style={{ color: MUTED }}>ในนาม {company.nameTh}</div>
               <div className="flex h-[16mm] items-end justify-center overflow-hidden">
                 <Image
-                  src="/authorized-signature.jpg"
+                  src={company.signatureUrl}
                   alt=""
                   width={655}
                   height={425}
@@ -434,10 +429,10 @@ export function BoqPrintDocument({ doc }: { doc: BoqFlatDoc }) {
                 style={{ borderColor: RULE }}
               >
                 <div className="font-medium">
-                  ( {doc.proposerName || "Suttada Keawchampasi"} )
+                  ( {doc.proposerName || company.authorisedName} )
                 </div>
                 <div className="mt-0.5" style={{ color: MUTED }}>
-                  ผู้มีอำนาจลงนาม
+                  {company.authorisedTitle}
                 </div>
                 <div className="mt-1" style={{ color: MUTED }}>
                   วันที่ {slashDate(issued)}

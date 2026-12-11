@@ -1,7 +1,7 @@
 import Image from "next/image";
 
 import { bahtText } from "@/lib/wht/bahtText";
-import { COMPANY_TAX_ID } from "@/lib/company";
+import type { CompanyProfile } from "@/lib/company";
 import { PrintButton } from "@/components/boq/PrintButton";
 
 /**
@@ -32,14 +32,6 @@ const INK = "#0b5394";
 const RULE = "#c2cedd";
 const MUTED = "#5b6775";
 
-const COMPANY_ADDRESS_EN = [
-  "23/71 Baan Phisan Pracha Uthit Village, Liap Thang Duan Road,",
-  "Thung Khru Subdistrict, Thung Khru District, Bangkok 10140, Thailand.",
-];
-const COMPANY_PHONE = "0943419222";
-const COMPANY_EMAIL = "Artivergesnext@gmail.com";
-/** Who signs for the company — printed under both sign-off rules. */
-const AUTHORISED_NAME = "Suttada Keawchampasi";
 
 const money = (n: number) =>
   n.toLocaleString("en-US", {
@@ -90,7 +82,13 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
  * emphasis is carried by rules and weight, never by a fill with light text
  * on it, so the page reads the same either way.
  */
-export function BillingDocument({ data }: { data: BillingDocData }) {
+export function BillingDocument({
+  data,
+  company,
+}: {
+  data: BillingDocData;
+  company: CompanyProfile;
+}) {
   const issued = new Date(data.date);
   const rate = data.vatRate || 0;
   const net = data.net;
@@ -160,7 +158,7 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
             style={{ borderColor: INK }}
           >
             <Image
-              src="/artiverges-next-logo.png"
+              src={company.logoUrl}
               alt="ARTIVERGES NEXT"
               width={620}
               height={154}
@@ -175,14 +173,14 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
                 className="text-[10.5pt] font-bold leading-tight"
                 style={{ color: INK }}
               >
-                ARTIVERGES NEXT Co., Ltd.
+                {company.nameEn || company.nameTh}
               </div>
-              <div>TAX ID : {COMPANY_TAX_ID}</div>
-              {COMPANY_ADDRESS_EN.map((line) => (
+              <div>TAX ID : {company.taxId}</div>
+              {company.addressEn.map((line) => (
                 <div key={line}>{line}</div>
               ))}
               <div>
-                Tel : {COMPANY_PHONE} &nbsp;·&nbsp; {COMPANY_EMAIL}
+                Tel : {company.phone} &nbsp;·&nbsp; {company.email}
               </div>
             </div>
           </header>
@@ -343,10 +341,15 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
           {/* mt-auto pins this to the foot of the A4 preview on screen; in
               print the sheet has no fixed height, so the padding sets it. */}
           <div className="no-split mt-auto grid grid-cols-2 gap-14 pt-14 text-[9pt]">
-            <SignOff heading="ผู้รับเงิน" caption={`Date ${longDate(issued)}`} />
             <SignOff
-              heading="For and on behalf of ARTIVERGES NEXT Co., Ltd."
+              heading="ผู้รับเงิน"
+              caption={`Date ${longDate(issued)}`}
+              company={company}
+            />
+            <SignOff
+              heading={`For and on behalf of ${company.nameEn || company.nameTh}`}
               caption="Authorized Signatory"
+              company={company}
             />
           </div>
         </div>
@@ -363,9 +366,11 @@ export function BillingDocument({ data }: { data: BillingDocData }) {
 function SignOff({
   heading,
   caption,
+  company,
 }: {
   heading: string;
   caption: string;
+  company: CompanyProfile;
 }) {
   return (
     <div>
@@ -373,7 +378,7 @@ function SignOff({
       {/* Height-constrained so the scan can never run over the rule. */}
       <div className="flex h-[20mm] items-end justify-center overflow-hidden">
         <Image
-          src="/authorized-signature.jpg"
+          src={company.signatureUrl}
           alt=""
           width={655}
           height={425}
@@ -386,7 +391,7 @@ function SignOff({
         style={{ borderColor: RULE }}
       >
         <div className="font-medium text-[#1f2933]">
-          ( {AUTHORISED_NAME} )
+          ( {company.authorisedName} )
         </div>
         <div className="mt-0.5 text-[8.5pt]" style={{ color: MUTED }}>
           {caption}

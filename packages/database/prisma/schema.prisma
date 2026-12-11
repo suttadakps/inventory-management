@@ -36,6 +36,44 @@ model User {
   @@map("profiles")
 }
 
+/// The company a document is issued by — everything that used to be a
+/// constant in the code: identity, the marks it signs with, the account it
+/// is paid into, and its tax posture. One row today; the column every other
+/// table will carry once tenants are separated.
+model Company {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nameTh            String   @map("name_th")
+  nameEn            String?  @map("name_en")
+  taxId             String   @map("tax_id")
+  /// สำนักงานใหญ่, or the branch number as the Revenue Department knows it.
+  branch            String   @default("สำนักงานใหญ่")
+  addressTh         String   @map("address_th")
+  addressEn         String?  @map("address_en")
+  phone             String?
+  email             String?
+  logoUrl           String?  @map("logo_url")
+  signatureUrl      String?  @map("signature_url")
+  sealUrl           String?  @map("seal_url")
+  authorisedName    String?  @map("authorised_name")
+  authorisedTitle   String   @default("กรรมการผู้มีอำนาจลงนาม") @map("authorised_title")
+  bankName          String?  @map("bank_name")
+  bankAccountNo     String?  @map("bank_account_no")
+  bankAccountName   String?  @map("bank_account_name")
+  vatRegistered     Boolean  @default(true) @map("vat_registered")
+  vatRate           Decimal  @default(7) @map("vat_rate") @db.Decimal(5, 2)
+  /// ภาษีหัก ณ ที่จ่าย the clients withhold by default, as a percent.
+  whtRate           Decimal  @default(3) @map("wht_rate") @db.Decimal(5, 2)
+  feeRate           Decimal  @default(10) @map("fee_rate") @db.Decimal(5, 2)
+  receiptNoFormat   String   @default("YYMM-NN") @map("receipt_no_format")
+  quotationNoFormat String   @default("DDMMYYYY-NN") @map("quotation_no_format")
+  /// The company used when nothing names one. Exactly one row may hold it.
+  isDefault         Boolean  @default(false) @map("is_default")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("companies")
+}
+
 model Client {
   id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name           String

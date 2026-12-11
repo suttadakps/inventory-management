@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { getCompany } from "@/lib/company";
 import { requireUser } from "@/lib/auth/session";
 import { canManageWht } from "@/lib/wht/permissions";
 import { getWhtCertificate } from "@/lib/wht/repository";
@@ -28,5 +29,5 @@ export default async function WhtPrintPage({
   const cert = await getWhtCertificate(user, id);
   if (!cert) notFound();
 
-  return <WhtCertificateDocument cert={cert} />;
+  return <WhtCertificateDocument cert={cert} company={await getCompany()} />;
 }

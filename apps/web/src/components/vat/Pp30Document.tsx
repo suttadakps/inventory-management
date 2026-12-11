@@ -1,6 +1,6 @@
 import type { VatFilingItem } from "@/lib/vat/repository";
 import { formatBaht } from "@/lib/format";
-import { COMPANY_NAME, COMPANY_ADDRESS } from "@/lib/company";
+import type { CompanyProfile } from "@/lib/company";
 import { PrintButton } from "@/components/boq/PrintButton";
 import { TaxIdBoxes } from "@/components/wht/TaxIdBoxes";
 
@@ -35,7 +35,13 @@ function Cell({ children }: { children?: React.ReactNode }) {
   );
 }
 
-export function Pp30Document({ filing }: { filing: VatFilingItem }) {
+export function Pp30Document({
+  filing,
+  company,
+}: {
+  filing: VatFilingItem;
+  company: CompanyProfile;
+}) {
   const field8 = Math.max(0, filing.salesVat - filing.purchaseVat);
   const field9 = Math.max(0, filing.purchaseVat - filing.salesVat);
   const field10 = filing.overpaidPrior;
@@ -70,9 +76,9 @@ export function Pp30Document({ filing }: { filing: VatFilingItem }) {
           <span>เลขประจำตัวผู้เสียภาษีอากร</span>
           <TaxIdBoxes value={filing.payerTaxId} />
         </div>
-        <div>ชื่อผู้ประกอบการ {COMPANY_NAME}</div>
-        <div>ชื่อสถานประกอบการ {COMPANY_NAME}</div>
-        <div>ที่อยู่ {COMPANY_ADDRESS}</div>
+        <div>ชื่อผู้ประกอบการ {company.nameTh}</div>
+        <div>ชื่อสถานประกอบการ {company.nameTh}</div>
+        <div>ที่อยู่ {company.addressTh.join(" ")}</div>
       </div>
 
       <div className="mb-3 border border-neutral/40 p-2">

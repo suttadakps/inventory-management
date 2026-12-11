@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { getCompany } from "@/lib/company";
 import { requireUser } from "@/lib/auth/session";
 import { canManageWht } from "@/lib/wht/permissions";
 import {
@@ -24,6 +25,7 @@ export default async function WhtNewPage({
   searchParams: Promise<{ source?: string; id?: string }>;
 }) {
   const user = await requireUser();
+  const company = await getCompany();
   if (!canManageWht(user.role)) notFound();
 
   const sp = await searchParams;
@@ -99,6 +101,7 @@ export default async function WhtNewPage({
           ออกใบทวิ 50 ใหม่
         </h2>
         <WhtCertificateForm
+          payerTaxId={company.taxId}
           mode="create"
           initial={initial}
           projects={projects.map((p) => ({ id: p.id, name: p.name }))}

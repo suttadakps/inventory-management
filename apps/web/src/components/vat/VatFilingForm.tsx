@@ -11,7 +11,6 @@ import {
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import { Alert } from "@/components/ui/Alert";
-import { COMPANY_TAX_ID } from "@/lib/company";
 
 const MONTHS_TH = [
   "มกราคม",
@@ -29,11 +28,14 @@ const MONTHS_TH = [
 ];
 
 export function VatFilingForm({
+  payerTaxId,
   mode,
   filingId,
   initial,
   sourceNote,
 }: {
+  /** The issuing company's tax ID, prefilled on a new document. */
+  payerTaxId: string;
   mode: "create" | "edit";
   filingId?: string;
   initial: VatFormInput;
@@ -45,7 +47,7 @@ export function VatFilingForm({
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<VatFormInput>({
     ...initial,
-    payerTaxId: initial.payerTaxId || COMPANY_TAX_ID,
+    payerTaxId: initial.payerTaxId || payerTaxId,
   });
 
   const set = <K extends keyof VatFormInput>(key: K, value: VatFormInput[K]) =>

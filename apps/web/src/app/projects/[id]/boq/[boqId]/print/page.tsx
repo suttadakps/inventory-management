@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { getCompany } from "@/lib/company";
 import { requireUser } from "@/lib/auth/session";
 import { getBoqFlat } from "@/lib/boq/repository";
 import { BoqPrintDocument } from "@/components/boq/BoqPrintDocument";
@@ -18,5 +19,5 @@ export default async function BoqPrintPage({
   const doc = await getBoqFlat(user, boqId);
   if (!doc) notFound();
 
-  return <BoqPrintDocument doc={doc} />;
+  return <BoqPrintDocument doc={doc} company={await getCompany()} />;
 }

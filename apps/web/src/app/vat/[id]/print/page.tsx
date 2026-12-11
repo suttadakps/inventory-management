@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { getCompany } from "@/lib/company";
 import { requireUser } from "@/lib/auth/session";
 import { canManageVat } from "@/lib/vat/permissions";
 import { getVatFiling } from "@/lib/vat/repository";
@@ -20,5 +21,5 @@ export default async function VatPrintPage({
   const filing = await getVatFiling(id);
   if (!filing) notFound();
 
-  return <Pp30Document filing={filing} />;
+  return <Pp30Document filing={filing} company={await getCompany()} />;
 }

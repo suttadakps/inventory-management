@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { getCompany } from "@/lib/company";
 import { requireUser } from "@/lib/auth/session";
 import { canManageWht } from "@/lib/wht/permissions";
 import { getWhtCertificate } from "@/lib/wht/repository";
@@ -20,6 +21,7 @@ export default async function WhtDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const user = await requireUser();
+  const company = await getCompany();
   if (!canManageWht(user.role)) notFound();
 
   const { id } = await params;
@@ -76,6 +78,7 @@ export default async function WhtDetailPage({
           {cert.payeeName}
         </h2>
         <WhtCertificateForm
+          payerTaxId={company.taxId}
           mode="edit"
           certId={id}
           initial={initial}

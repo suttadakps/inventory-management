@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { getCompany } from "@/lib/company";
 import { requireUser } from "@/lib/auth/session";
 import { canManageVat } from "@/lib/vat/permissions";
 import { getVatFiling } from "@/lib/vat/repository";
@@ -33,6 +34,7 @@ export default async function VatDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const user = await requireUser();
+  const company = await getCompany();
   if (!canManageVat(user.role)) notFound();
 
   const { id } = await params;
@@ -76,7 +78,7 @@ export default async function VatDetailPage({
         <h2 className="mb-4 text-h2 font-bold text-text-primary">
           {MONTHS_TH[filing.periodMonth - 1]} {filing.periodYear}
         </h2>
-        <VatFilingForm mode="edit" filingId={id} initial={initial} />
+        <VatFilingForm payerTaxId={company.taxId} mode="edit" filingId={id} initial={initial} />
       </ContentCard>
     </div>
   );

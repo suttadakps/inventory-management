@@ -11,7 +11,6 @@ import {
 import { createWorkerFromWhtAction } from "@/lib/workers/actions";
 import type { WhtCertificateItem } from "@/lib/wht/repository";
 import type { WorkerItem } from "@/lib/workers/repository";
-import { COMPANY_TAX_ID } from "@/lib/company";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import { Select } from "@/components/ui/Select";
@@ -28,6 +27,7 @@ const WITHHOLDING_OPTIONS = [
 ];
 
 export function WhtCertificateForm({
+  payerTaxId,
   mode,
   certId,
   initial,
@@ -35,6 +35,8 @@ export function WhtCertificateForm({
   workers = [],
   sourceNote,
 }: {
+  /** The issuing company's tax ID, prefilled on a new document. */
+  payerTaxId: string;
   mode: "create" | "edit";
   certId?: string;
   initial: Partial<WhtFormInput>;
@@ -54,7 +56,7 @@ export function WhtCertificateForm({
     filingForm: initial.filingForm ?? "pnd3",
     bookNo: initial.bookNo ?? "",
     docNo: initial.docNo ?? "",
-    payerTaxId: initial.payerTaxId || COMPANY_TAX_ID,
+    payerTaxId: initial.payerTaxId || payerTaxId,
     payeeTaxId: initial.payeeTaxId ?? "",
     payeeName: initial.payeeName ?? "",
     payeeAddress: initial.payeeAddress ?? "",

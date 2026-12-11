@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { getCompany } from "@/lib/company";
 import { requireUser } from "@/lib/auth/session";
 import { getContract } from "@/lib/contract/repository";
 import { BillingDocument } from "@/components/contract/BillingDocument";
@@ -34,6 +35,7 @@ export default async function BillingDocPage({
 
   return (
     <BillingDocument
+      company={await getCompany()}
       data={{
         docNo: `${contract.contractNo}-${String(index + 1).padStart(3, "0")}`,
         date: m.dueDate ?? new Date().toISOString(),
