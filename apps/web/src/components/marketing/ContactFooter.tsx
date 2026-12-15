@@ -45,6 +45,21 @@ export function ContactFooter() {
               </span>
               094-341-9222
             </a>
+            <a
+              href="https://www.instagram.com/lelusso.official"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex items-center gap-3 text-h2 font-semibold text-white transition-colors hover:text-accent-100"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/70 transition-colors duration-300 group-hover:bg-accent-600 group-hover:text-white">
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="5" />
+                  <circle cx="12" cy="12" r="4" />
+                  <circle cx="17.5" cy="6.5" r="0.75" fill="currentColor" stroke="none" />
+                </svg>
+              </span>
+              @lelusso.official
+            </a>
           </div>
         </Reveal>
 
