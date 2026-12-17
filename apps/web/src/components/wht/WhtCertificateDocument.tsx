@@ -84,6 +84,13 @@ export function WhtCertificateDocument({
           width: 190mm;
           margin: 0 auto;
           padding: 0;
+          /* The page is taller than the form, so the slack is split above
+             and below it rather than all falling under the signature.
+             Auto margins collapse to zero once the form is taller than the
+             page, so a long certificate can never be pushed off the top. */
+          min-height: 277mm;
+          display: flex;
+          flex-direction: column;
           background: #fff;
           color: #111;
           font-family: Leelawadee, 'Leelawadee UI', Tahoma, sans-serif;
@@ -91,11 +98,13 @@ export function WhtCertificateDocument({
              10mm margins, with the longest payee address and row-6
              description the form has to survive: 10pt left 29mm of the
              sheet empty under the signature. */
-          font-size: 10.4pt;
+          font-size: 10.6pt;
           line-height: 1.28;
           -webkit-print-color-adjust: exact;
           print-color-adjust: exact;
         }
+        .wht-sheet > .fill-above { margin-top: auto; }
+        .wht-sheet > .fill-below { margin-bottom: auto; }
         .wht-sheet p { margin: 0; }
         .wht-sheet table { width: 100%; border-collapse: collapse; }
         .wht-sheet th, .wht-sheet td {
@@ -136,7 +145,7 @@ export function WhtCertificateDocument({
         }
         .wht-sheet .sigline {
           flex: 0 0 72mm;
-          height: 13mm;
+          height: 15mm;
           display: flex;
           align-items: flex-end;
           justify-content: center;
@@ -169,7 +178,7 @@ export function WhtCertificateDocument({
             <PrintButton />
           </div>
 
-          <div className="flex items-start justify-between gap-4">
+          <div className="fill-above flex items-start justify-between gap-4">
             <div className="flex-1 text-center">
               <h1 className="text-[13pt] font-bold leading-tight">
                 หนังสือรับรองการหักภาษี ณ ที่จ่าย
@@ -349,7 +358,7 @@ export function WhtCertificateDocument({
           {/* Sign-off. The scan sits on the rule rather than over the text:
               the box is a fixed height and the image is sized by height, so a
               wide signature can never run into the line below it. */}
-          <div className="no-split mt-3 text-center">
+          <div className="fill-below no-split mt-3 text-center">
             <p>
               ขอรับรองว่าข้อความและตัวเลขดังกล่าวข้างต้นถูกต้องตรงกับความจริงทุกประการ
             </p>
@@ -363,7 +372,7 @@ export function WhtCertificateDocument({
                   height={425}
                   priority
                   className="mix-blend-multiply"
-                  style={{ height: "11.5mm", width: "auto" }}
+                  style={{ height: "13mm", width: "auto" }}
                 />
               </span>
               <span className="pb-1">ผู้จ่ายเงิน</span>
