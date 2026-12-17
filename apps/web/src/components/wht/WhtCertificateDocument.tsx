@@ -87,10 +87,11 @@ export function WhtCertificateDocument({
           background: #fff;
           color: #111;
           font-family: Leelawadee, 'Leelawadee UI', Tahoma, sans-serif;
-          /* Measured: at 10pt the whole form stands 237mm tall, 246mm with a
-             long payee address and a long row-6 description, inside the
-             277mm the page has once @page takes its 10mm margins. */
-          font-size: 10pt;
+          /* Measured against the 277mm the page has once @page takes its
+             10mm margins, with the longest payee address and row-6
+             description the form has to survive: 10pt left 29mm of the
+             sheet empty under the signature. */
+          font-size: 10.4pt;
           line-height: 1.28;
           -webkit-print-color-adjust: exact;
           print-color-adjust: exact;
@@ -135,7 +136,7 @@ export function WhtCertificateDocument({
         }
         .wht-sheet .sigline {
           flex: 0 0 72mm;
-          height: 15mm;
+          height: 13mm;
           display: flex;
           align-items: flex-end;
           justify-content: center;
@@ -362,7 +363,7 @@ export function WhtCertificateDocument({
                   height={425}
                   priority
                   className="mix-blend-multiply"
-                  style={{ height: "13mm", width: "auto" }}
+                  style={{ height: "11.5mm", width: "auto" }}
                 />
               </span>
               <span className="pb-1">ผู้จ่ายเงิน</span>
