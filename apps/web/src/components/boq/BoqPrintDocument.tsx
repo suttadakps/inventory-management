@@ -60,7 +60,7 @@ function runsOver(
   const termLines = terms?.trim()
     ? terms.split("\n").reduce((n, l) => n + wrapped(l, 110), 2)
     : 0;
-  return items + instalments * 5 + termLines * 4.1 > 145;
+  return items + instalments * 5 + termLines * 4.1 > 132;
 }
 
 /** More items than this and the rows close up to stay on one sheet. */
@@ -301,14 +301,28 @@ export function BoqPrintDocument({
         </div>
 
         <div className={flows ? "quo-sheet flows" : "quo-sheet"}>
-          <Image
-            src={company.logoUrl}
-            alt="ARTIVERGES NEXT"
-            width={620}
-            height={154}
-            priority
-            style={{ width: "44mm", height: "auto" }}
-          />
+          <header className="flex items-start justify-between">
+            <Image
+              src={company.logoUrl}
+              alt="ARTIVERGES NEXT"
+              width={620}
+              height={154}
+              priority
+              style={{ width: "44mm", height: "auto" }}
+            />
+            <div className="num text-[8pt] leading-[1.4]">
+              <div className="ink text-[10pt] font-bold leading-tight">
+                {company.nameTh}
+              </div>
+              <div>{company.taxId}</div>
+              {company.addressTh.map((line) => (
+                <div key={line}>{line}</div>
+              ))}
+              <div>
+                {company.phone} &nbsp;·&nbsp; {company.email}
+              </div>
+            </div>
+          </header>
 
           <div className="ink ctr mb-3 mt-1 text-[16pt] leading-[1.3]">
             <h1 className="font-bold">ใบเสนอราคา</h1>
