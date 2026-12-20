@@ -10,6 +10,7 @@ import type {
   BoqMilestone,
 } from "@/lib/boq/repository";
 import type { PriceCatalogItem } from "@/lib/price-catalog/repository";
+import { DEFAULT_SCHEDULE } from "@/lib/boq/payment-schedule";
 import {
   addBoqLineAction,
   updateBoqLineAction,
@@ -260,11 +261,13 @@ export function BoqFlatEditor({
 
   const milestonePct = milestones.reduce((s, m) => s + (m.percent || 0), 0);
 
-  // Milestones are auto-numbered "งวดที่ N"; the user only enters the percent.
+  // Milestones are auto-numbered "งวดที่ N"; the user enters the percent
+  // and, if they want one, what the งวด is paid against.
   const saveMilestones = (next: BoqMilestone[]) => {
     const normalized = next.map((m, i) => ({
       label: `งวดที่ ${i + 1}`,
       percent: m.percent || 0,
+      ...(m.note?.trim() ? { note: m.note.trim() } : {}),
     }));
     startTransition(() => {
       void updateBoqHeaderAction(doc.id, { milestones: normalized });
@@ -292,14 +295,8 @@ export function BoqFlatEditor({
   };
 
   const seedDefaultMilestones = () => {
-    const next: BoqMilestone[] = [
-      { label: "งวดที่ 1", percent: 30 },
-      { label: "งวดที่ 2", percent: 40 },
-      { label: "งวดที่ 3", percent: 20 },
-      { label: "งวดที่ 4", percent: 10 },
-    ];
-    setMilestones(next);
-    saveMilestones(next);
+    setMilestones(DEFAULT_SCHEDULE);
+    saveMilestones(DEFAULT_SCHEDULE);
   };
 
   return (
@@ -684,7 +681,7 @@ export function BoqFlatEditor({
             ) : (
               <div className="space-y-2">
                 {milestones.map((m, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
+                  <div key={idx} className="flex flex-wrap items-center gap-2">
                     <span className="w-16 shrink-0 text-body-sm text-text-primary">
                       งวดที่ {idx + 1}
                     </span>
@@ -721,6 +718,17 @@ export function BoqFlatEditor({
                         ×
                       </button>
                     )}
+                    <input
+                      value={m.note ?? ""}
+                      disabled={!editable}
+                      onChange={(e) =>
+                        setMilestone(idx, { note: e.target.value })
+                      }
+                      onBlur={() => saveMilestones(milestones)}
+                      aria-label={`เงื่อนไขงวดที่ ${idx + 1}`}
+                      placeholder="เงื่อนไขการชำระ เช่น ชำระเมื่อส่งมอบงานแล้วเสร็จ 100%"
+                      className="h-9 w-full rounded-md border border-[#e2ddd0] bg-[#f6f3ec] px-2 text-body-sm focus:border-primary-600 focus:bg-white focus:outline-none"
+                    />
                   </div>
                 ))}
               </div>
@@ -741,7 +749,7 @@ export function BoqFlatEditor({
                     onClick={seedDefaultMilestones}
                     className="inline-flex h-9 items-center rounded-md px-3 text-body-sm font-medium text-primary-700 hover:underline"
                   >
-                    ใช้ค่าเริ่มต้น 30/40/20/10
+                    ใช้ค่าเริ่มต้น 40/30/20/10
                   </button>
                 )}
               </div>
