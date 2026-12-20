@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { assertCanSeeMoney, type CurrentUser } from "@/lib/auth/session";
 import { sumTotals, type BoqTotals, type ItemCosts } from "./calc";
 import { computeQuote, priceFromCost } from "./quote-math";
+import { quotePartyFromProject } from "./client-defaults";
 import { visibleStatusesFor } from "./permissions";
 import { canViewAllProjects } from "@/lib/projects/permissions";
 
@@ -341,6 +342,10 @@ export {
 
 // ---- Lifecycle writes -------------------------------------------------------
 
+/**
+ * Starts a BOQ with the project's client already on it. The details are copied
+ * rather than looked up later, so editing the client does not rewrite quotes.
+ */
 export async function createBoq(
   projectId: string,
   title: string | undefined,
@@ -351,12 +356,21 @@ export async function createBoq(
     _max: { version: true },
   });
   const version = (max._max.version ?? 0) + 1;
+  const project = await prisma.project.findUniqueOrThrow({
+    where: { id: projectId },
+    select: {
+      name: true,
+      address: true,
+      client: { select: { name: true, taxId: true, billingAddress: true } },
+    },
+  });
   const boq = await prisma.boq.create({
     data: {
       projectId,
       version,
       status: "draft",
-      title: title ?? `BOQ v${version}`,
+      title: title ?? project.name,
+      ...quotePartyFromProject(project),
       createdById: actorId,
       updatedById: actorId,
     },
@@ -391,6 +405,10 @@ export async function copyBoq(
         status: "draft",
         title: `${source.title ?? "BOQ"}${titleSuffix}`,
         notes: source.notes,
+        site: source.site,
+        clientName: source.clientName,
+        clientTaxId: source.clientTaxId,
+        clientAddress: source.clientAddress,
         createdById: actorId,
         updatedById: actorId,
       },
@@ -764,6 +782,7 @@ export async function getBoqFlat(
           id: true,
           name: true,
           code: true,
+          address: true,
           client: {
             select: { name: true, taxId: true, billingAddress: true },
           },
@@ -801,6 +820,8 @@ export async function getBoqFlat(
     };
   });
 
+  const party = b.project ? quotePartyFromProject(b.project) : null;
+
   // `lines` keeps the prices as typed, so the editor edits the real figures;
   // the grossed-up copy computeQuote returns is rebuilt where it is displayed.
   const { lines: _effectiveLines, ...totals } = computeQuote(lines, {
@@ -820,12 +841,12 @@ export async function getBoqFlat(
     feeEnabled: b.feeEnabled,
     terms: b.notes,
     milestones: parseMilestones(b.paymentSchedule),
-    site: b.site,
-    clientName: b.clientName,
-    // Typed on the BOQ when it has one — a standalone quote has no project
-    // to read from — otherwise the project's client.
-    clientTaxId: b.clientTaxId ?? b.project?.client.taxId ?? null,
-    clientAddress: b.clientAddress ?? b.project?.client.billingAddress ?? null,
+    // What the BOQ itself says, blank included; the project's client only
+    // where the field was never filled in.
+    site: b.site ?? party?.site ?? null,
+    clientName: b.clientName ?? party?.clientName ?? null,
+    clientTaxId: b.clientTaxId ?? party?.clientTaxId ?? null,
+    clientAddress: b.clientAddress ?? party?.clientAddress ?? null,
     docDate: b.docDate ? b.docDate.toISOString().slice(0, 10) : null,
     docNo: b.docNo,
     nextDocNo: await nextQuoteNo(b.docDate ?? new Date()),

@@ -75,6 +75,11 @@ export default async function BoqIndexPage() {
             >
               + สร้าง BOQ ใหม่
             </button>
+            {projects.length > 0 && (
+              <p className="w-full text-caption text-text-secondary">
+                เลือกโปรเจคแล้ว ระบบจะใส่ชื่อ ที่อยู่ และเลขภาษีของลูกค้าให้อัตโนมัติ
+              </p>
+            )}
           </form>
         </ContentCard>
       )}

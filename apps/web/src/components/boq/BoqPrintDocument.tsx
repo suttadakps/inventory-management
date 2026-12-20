@@ -91,7 +91,7 @@ export function BoqPrintDocument({
   company: CompanyProfile;
 }) {
   const issued = doc.docDate ? new Date(doc.docDate) : new Date();
-  const client = doc.clientName || doc.project?.clientName || "";
+  const client = doc.clientName ?? "";
   const schedule = doc.milestones.length > 0 ? doc.milestones : DEFAULT_SCHEDULE;
 
   // When the 3% is being covered, the client sees it folded into each line
