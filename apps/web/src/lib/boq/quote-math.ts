@@ -104,3 +104,97 @@ export function computeQuote(
     netReceived: round2(grandTotal - wht),
   };
 }
+
+// ---- ต้นทุน → ราคาขาย --------------------------------------------------------
+
+/** What boqs/boq_items.profit_pct can hold, and as low as a price can go. */
+export const clampProfitPct = (pct: number): number =>
+  round2(Math.min(9999, Math.max(-100, pct || 0)));
+
+/**
+ * กำไร is a percentage of cost, the way a contractor prices a job:
+ * cost 100 at 20% sells for 120 — not 125, which is 20% of the price.
+ */
+export const priceFromCost = (cost: number, profitPct: number): number =>
+  round2(cost * (1 + profitPct / 100));
+
+/** The % a price works out to over its cost; null with no cost to measure. */
+export const impliedProfitPct = (price: number, cost: number): number | null =>
+  cost > 0 ? round2((price / cost - 1) * 100) : null;
+
+export type PricedLine = {
+  materialCost: number;
+  laborCost: number;
+  /** The % that sets unitPrice. Null: the price was typed and stays put. */
+  profitPct: number | null;
+  unitPrice: number;
+};
+
+/**
+ * Applies an edit to a line's cost or % and re-prices it.
+ *
+ * A price typed by hand survives later cost edits — only the % shown moves.
+ * A line with no price yet has nothing to protect, so its first cost puts it
+ * on the BOQ's default %.
+ */
+export function repriceLine(
+  line: PricedLine,
+  patch: Partial<Pick<PricedLine, "materialCost" | "laborCost" | "profitPct">>,
+  defaultPct: number | null
+): PricedLine {
+  const next = { ...line, ...patch };
+  const cost = round2(next.materialCost + next.laborCost);
+  if (next.profitPct === null && next.unitPrice === 0 && cost > 0) {
+    next.profitPct = defaultPct ?? 0;
+  }
+  // No cost, no basis for a price: leave whatever is there alone.
+  if (next.profitPct !== null && cost > 0) {
+    next.unitPrice = priceFromCost(cost, next.profitPct);
+  }
+  return next;
+}
+
+export type CostSummary = {
+  material: number;
+  labor: number;
+  cost: number;
+  /** Selling total of the costed lines only, before gross-up, fee and VAT. */
+  selling: number;
+  profit: number;
+  /** Profit over cost. */
+  markupPct: number;
+  /** Profit over selling price. */
+  marginPct: number;
+  /** Priced lines with no cost — left out, or they would read as all profit. */
+  uncosted: number;
+};
+
+export function summariseCost(
+  lines: (PricedLine & { quantity: number })[]
+): CostSummary {
+  let material = 0;
+  let labor = 0;
+  let selling = 0;
+  let uncosted = 0;
+  for (const l of lines) {
+    if (l.materialCost + l.laborCost <= 0) {
+      if (l.quantity * l.unitPrice > 0) uncosted += 1;
+      continue;
+    }
+    material += round2(l.quantity * l.materialCost);
+    labor += round2(l.quantity * l.laborCost);
+    selling += round2(l.quantity * l.unitPrice);
+  }
+  const cost = round2(material + labor);
+  const profit = round2(selling - cost);
+  return {
+    material: round2(material),
+    labor: round2(labor),
+    cost,
+    selling: round2(selling),
+    profit,
+    markupPct: cost > 0 ? round2((profit / cost) * 100) : 0,
+    marginPct: selling > 0 ? round2((profit / selling) * 100) : 0,
+    uncosted,
+  };
+}

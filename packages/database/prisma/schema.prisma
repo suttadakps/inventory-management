@@ -312,6 +312,8 @@ model Boq {
   clientAddress   String?         @map("client_address")
   /// เลขที่ on the quotation, DDMMYYYY-NN. Theirs to set, like the receipt's.
   docNo           String?         @map("doc_no")
+  /// กำไร % a newly costed line starts from.
+  profitPct       Decimal?        @map("profit_pct") @db.Decimal(6, 2)
   docDate         DateTime?       @map("doc_date") @db.Date
   extractions     BoqExtraction[]
   lineItems       BoqItem[]       @relation("BoqLineItems")
@@ -386,6 +388,8 @@ model BoqItem {
   equipmentCost Decimal      @default(0) @map("equipment_cost") @db.Decimal(14, 2)
   overhead      Decimal      @default(0) @db.Decimal(14, 2)
   sellingPrice  Decimal      @default(0) @map("selling_price") @db.Decimal(14, 2)
+  /// กำไร % on cost that sets the selling price; null when the price was typed.
+  profitPct     Decimal?     @map("profit_pct") @db.Decimal(6, 2)
   notes         String?
   sortOrder     Int          @default(0) @map("sort_order")
   createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)

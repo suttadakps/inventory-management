@@ -9,6 +9,7 @@ import {
   canApproveBoq,
   isBoqEditable,
 } from "./permissions";
+import { clampProfitPct } from "./quote-math";
 import * as repo from "./repository";
 import type { BoqContext } from "./repository";
 
@@ -381,6 +382,21 @@ export async function updateBoqLineAction(
     const user = await requireUser();
     const ctx = await authorizeEdit(user, await repo.flatLineContext(lineId));
     await repo.updateFlatLine(lineId, patch);
+    revalidateBoq(ctx);
+    return ok;
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "Failed.");
+  }
+}
+
+export async function applyBoqProfitAction(
+  boqId: string,
+  profitPct: number
+): Promise<BoqActionResult> {
+  try {
+    const user = await requireUser();
+    const ctx = await authorizeEdit(user, await repo.getBoqContext(boqId));
+    await repo.applyProfitPct(boqId, clampProfitPct(profitPct));
     revalidateBoq(ctx);
     return ok;
   } catch (e) {

@@ -2,7 +2,7 @@ import { Prisma, type BoqStatus } from "@artiverges/database";
 import { prisma } from "@/lib/db";
 import { assertCanSeeMoney, type CurrentUser } from "@/lib/auth/session";
 import { sumTotals, type BoqTotals, type ItemCosts } from "./calc";
-import { computeQuote } from "./quote-math";
+import { computeQuote, priceFromCost } from "./quote-math";
 import { visibleStatusesFor } from "./permissions";
 import { canViewAllProjects } from "@/lib/projects/permissions";
 
@@ -658,6 +658,11 @@ export type BoqFlatLine = {
   size: string;
   quantity: number;
   unit: string;
+  /** Per unit, internal only — never printed on the quotation. */
+  materialCost: number;
+  laborCost: number;
+  /** กำไร % on cost that sets unitPrice; null when the price was typed. */
+  profitPct: number | null;
   unitPrice: number;
   total: number;
 };
@@ -729,6 +734,8 @@ export type BoqFlatDoc = {
   docNo: string | null;
   /** The number "ออกเลขที่" would assign — next in that date's run. */
   nextDocNo: string;
+  /** กำไร % a newly costed line starts from. */
+  profitPct: number | null;
   project: { id: string; name: string; code: string; clientName: string } | null;
   /** Prices as typed into the editor, before any 3% gross-up. */
   lines: BoqFlatLine[];
@@ -786,6 +793,9 @@ export async function getBoqFlat(
       size: i.size ?? "",
       quantity,
       unit: i.unit ?? "",
+      materialCost: i.materialCost.toNumber(),
+      laborCost: i.laborCost.toNumber(),
+      profitPct: i.profitPct?.toNumber() ?? null,
       unitPrice,
       total: round2(quantity * unitPrice),
     };
@@ -819,6 +829,7 @@ export async function getBoqFlat(
     docDate: b.docDate ? b.docDate.toISOString().slice(0, 10) : null,
     docNo: b.docNo,
     nextDocNo: await nextQuoteNo(b.docDate ?? new Date()),
+    profitPct: b.profitPct?.toNumber() ?? null,
     project: b.project
       ? {
           id: b.project.id,
@@ -862,6 +873,9 @@ export type FlatLinePatch = Partial<{
   size: string;
   quantity: number;
   unit: string;
+  materialCost: number;
+  laborCost: number;
+  profitPct: number | null;
   unitPrice: number;
 }>;
 
@@ -875,8 +889,37 @@ export async function updateFlatLine(
   if (patch.size !== undefined) data.size = patch.size;
   if (patch.unit !== undefined) data.unit = patch.unit;
   if (patch.quantity !== undefined) data.quantity = patch.quantity;
+  if (patch.materialCost !== undefined) data.materialCost = patch.materialCost;
+  if (patch.laborCost !== undefined) data.laborCost = patch.laborCost;
+  if (patch.profitPct !== undefined) data.profitPct = patch.profitPct;
   if (patch.unitPrice !== undefined) data.sellingPrice = patch.unitPrice;
   await prisma.boqItem.update({ where: { id }, data });
+}
+
+/**
+ * Puts every costed line on one กำไร % and makes it the BOQ's default.
+ * Lines without a cost keep their price: there is nothing to mark up.
+ */
+export async function applyProfitPct(
+  boqId: string,
+  profitPct: number
+): Promise<void> {
+  const items = await prisma.boqItem.findMany({
+    where: { boqId },
+    select: { id: true, materialCost: true, laborCost: true },
+  });
+  const updates = items.flatMap((i) => {
+    const cost = i.materialCost.plus(i.laborCost).toNumber();
+    if (cost <= 0) return [];
+    return prisma.boqItem.update({
+      where: { id: i.id },
+      data: { profitPct, sellingPrice: priceFromCost(cost, profitPct) },
+    });
+  });
+  await prisma.$transaction([
+    prisma.boq.update({ where: { id: boqId }, data: { profitPct } }),
+    ...updates,
+  ]);
 }
 
 export async function deleteFlatLine(id: string): Promise<void> {
@@ -907,6 +950,7 @@ export type BoqHeaderPatch = Partial<{
   clientAddress: string;
   docNo: string;
   docDate: string | null;
+  profitPct: number | null;
 }>;
 
 export async function updateBoqHeader(
@@ -930,6 +974,7 @@ export async function updateBoqHeader(
     data.clientAddress = patch.clientAddress;
   }
   if (patch.docNo !== undefined) data.docNo = patch.docNo;
+  if (patch.profitPct !== undefined) data.profitPct = patch.profitPct;
   if (patch.docDate !== undefined) {
     data.docDate = patch.docDate ? new Date(patch.docDate) : null;
   }

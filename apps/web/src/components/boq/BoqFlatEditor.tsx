@@ -14,15 +14,120 @@ import {
   addBoqLineAction,
   updateBoqLineAction,
   deleteBoqLineAction,
+  applyBoqProfitAction,
   updateBoqHeaderAction,
 } from "@/lib/boq/actions";
 import { formatBaht } from "@/lib/format";
 import { Textarea } from "@/components/ui/Textarea";
 import { DecimalInput } from "@/components/ui/DecimalInput";
-import { computeQuote, round2 } from "@/lib/boq/quote-math";
+import {
+  clampProfitPct,
+  computeQuote,
+  impliedProfitPct,
+  repriceLine,
+  round2,
+  summariseCost,
+  type CostSummary,
+} from "@/lib/boq/quote-math";
 
 const cellInput =
   "w-full rounded-md border border-[#e2ddd0] bg-[#f6f3ec] px-3 py-2 text-body-sm text-text-primary focus:border-primary-600 focus:bg-white focus:outline-none";
+
+/**
+ * กำไร % for one line. With the price typed by hand it shows what that price
+ * works out to; typing here puts the line back on a percentage.
+ */
+function ProfitCell({
+  line,
+  editable,
+  onCommit,
+}: {
+  line: BoqFlatLine;
+  editable: boolean;
+  onCommit: (pct: number) => void;
+}) {
+  const implied = impliedProfitPct(
+    line.unitPrice,
+    line.materialCost + line.laborCost,
+  );
+  const shown = line.profitPct ?? implied;
+  if (shown === null) {
+    return (
+      <span
+        className="block px-3 text-right text-text-secondary"
+        title="ใส่ต้นทุนก่อน"
+      >
+        –
+      </span>
+    );
+  }
+  return (
+    <DecimalInput
+      value={shown}
+      disabled={!editable}
+      onCommit={(n) => {
+        const pct = clampProfitPct(n);
+        if (pct !== shown) onCommit(pct);
+      }}
+      ariaLabel="กำไรเปอร์เซ็นต์"
+      className={`${cellInput} text-right tabular-nums ${
+        shown < 0 ? "!text-danger" : ""
+      }`}
+    />
+  );
+}
+
+/** What the job costs against what it sells for. Internal, like the note
+ * under the totals: the quotation prints none of it. */
+function CostCard({
+  costs,
+  feeExcluded,
+}: {
+  costs: CostSummary;
+  feeExcluded: number;
+}) {
+  const row = (label: string, value: number) => (
+    <div className="flex justify-between text-body-sm text-text-secondary">
+      <span>{label}</span>
+      <span className="tabular-nums text-text-primary">
+        {formatBaht(value, true)}
+      </span>
+    </div>
+  );
+  return (
+    <div className="space-y-1.5 rounded-lg border border-[#ece7db] bg-white p-5 shadow-1">
+      <h3 className="text-body font-semibold text-text-primary">ต้นทุนและกำไร</h3>
+      <p className="pb-1 text-caption text-text-secondary">
+        ข้อมูลภายใน ไม่แสดงในใบเสนอราคา
+      </p>
+      {row("ค่าวัสดุ", costs.material)}
+      {row("ค่าแรง", costs.labor)}
+      {row("รวมต้นทุน", costs.cost)}
+      {row("ราคาขายก่อน VAT", costs.selling)}
+      <div
+        className={`flex justify-between border-t border-[#f0ece2] pt-2 text-body font-bold ${
+          costs.profit < 0 ? "text-danger" : "text-text-primary"
+        }`}
+      >
+        <span>{costs.profit < 0 ? "ขาดทุน" : "กำไร"}</span>
+        <span className="tabular-nums">{formatBaht(costs.profit, true)}</span>
+      </div>
+      <p className="text-caption text-text-secondary">
+        {costs.markupPct}% ของต้นทุน · {costs.marginPct}% ของราคาขาย
+      </p>
+      {feeExcluded > 0 && (
+        <p className="text-caption text-text-secondary">
+          ยังไม่รวมค่าดำเนินการ {formatBaht(feeExcluded, true)}
+        </p>
+      )}
+      {costs.uncosted > 0 && (
+        <p className="text-caption text-accent-600">
+          ไม่นับ {costs.uncosted} รายการที่ยังไม่ได้ใส่ต้นทุน
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function BoqFlatEditor({
   doc,
@@ -54,6 +159,11 @@ export function BoqFlatEditor({
   const [terms, setTerms] = useState(doc.terms ?? "");
   const [milestones, setMilestones] = useState<BoqMilestone[]>(doc.milestones);
 
+  const [defaultPct, setDefaultPct] = useState(doc.profitPct);
+
+  const costs = summariseCost(rows);
+  const costedRows = rows.filter((r) => r.materialCost + r.laborCost > 0);
+
   const totals = computeQuote(rows, {
     vatEnabled: vat,
     whtEnabled: wht,
@@ -63,7 +173,10 @@ export function BoqFlatEditor({
   const patchRow = (id: string, patch: Partial<BoqFlatLine>) =>
     setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
-  const saveLine = (id: string, patch: Parameters<typeof updateBoqLineAction>[1]) =>
+  const saveLine = (
+    id: string,
+    patch: Parameters<typeof updateBoqLineAction>[1],
+  ) =>
     startTransition(() => {
       void updateBoqLineAction(id, patch);
     });
@@ -72,6 +185,44 @@ export function BoqFlatEditor({
     startTransition(() => {
       void updateBoqHeaderAction(doc.id, patch);
     });
+
+  /** An edit to cost or กำไร %, carrying the price it works out to. */
+  const reprice = (
+    r: BoqFlatLine,
+    patch: Parameters<typeof repriceLine>[1],
+  ) => {
+    const { materialCost, laborCost, profitPct, unitPrice } = repriceLine(
+      r,
+      patch,
+      defaultPct,
+    );
+    const next = { materialCost, laborCost, profitPct, unitPrice };
+    patchRow(r.id, next);
+    saveLine(r.id, next);
+  };
+
+  const applyProfitToAll = () => {
+    const pct = defaultPct ?? 0;
+    const typed = costedRows.filter((r) => r.profitPct === null).length;
+    if (
+      typed > 0 &&
+      !window.confirm(
+        `มี ${typed} รายการที่พิมพ์ราคาขายไว้เอง ราคาจะถูกคำนวณใหม่ที่กำไร ${pct}% ดำเนินการต่อหรือไม่?`,
+      )
+    ) {
+      return;
+    }
+    setRows((rs) =>
+      rs.map((r) => ({ ...r, ...repriceLine(r, { profitPct: pct }, pct) })),
+    );
+    startTransition(async () => {
+      const res = await applyBoqProfitAction(doc.id, pct);
+      if (!res.ok) {
+        window.alert(`บันทึกไม่สำเร็จ: ${res.error}`);
+        router.refresh();
+      }
+    });
+  };
 
   const addRow = () =>
     startTransition(async () => {
@@ -102,7 +253,7 @@ export function BoqFlatEditor({
 
   const setMilestone = (idx: number, patch: Partial<BoqMilestone>) =>
     setMilestones((ms) =>
-      ms.map((m, i) => (i === idx ? { ...m, ...patch } : m))
+      ms.map((m, i) => (i === idx ? { ...m, ...patch } : m)),
     );
 
   const addMilestone = () => {
@@ -215,9 +366,7 @@ export function BoqFlatEditor({
             />
           </label>
           <label className="space-y-1">
-            <span className="text-caption text-text-secondary">
-              ที่อยู่ลูกค้า
-            </span>
+            <span className="text-caption text-text-secondary">ที่อยู่ลูกค้า</span>
             <input
               value={clientAddress}
               disabled={!editable}
@@ -237,18 +386,56 @@ export function BoqFlatEditor({
         </Link>
       </div>
 
+      {/* กำไร % for the whole BOQ */}
+      {editable && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-[#ece7db] bg-white px-4 py-3 shadow-1">
+          <span className="text-body-sm font-medium text-text-primary">
+            กำไร
+          </span>
+          <div className="flex w-24 items-center gap-1">
+            <DecimalInput
+              value={defaultPct ?? 0}
+              onCommit={(n) => {
+                const pct = clampProfitPct(n);
+                if (pct === (defaultPct ?? 0)) return;
+                setDefaultPct(pct);
+                saveHeader({ profitPct: pct });
+              }}
+              ariaLabel="กำไรตั้งต้น เปอร์เซ็นต์"
+              className={`${cellInput} text-right tabular-nums`}
+            />
+            <span className="text-body-sm text-text-secondary">%</span>
+          </div>
+          <button
+            type="button"
+            onClick={applyProfitToAll}
+            disabled={costedRows.length === 0}
+            className="inline-flex h-9 items-center rounded-md border border-[#e2ddd0] bg-white px-3 text-body-sm font-medium text-text-primary hover:bg-[#faf8f3] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            ใช้กับทุกรายการที่มีต้นทุน
+          </button>
+          <span className="text-caption text-text-secondary">
+            ราคาขาย = (ค่าวัสดุ + ค่าแรง) + กำไร % ของต้นทุน ·
+            ต้นทุนและกำไรไม่แสดงในใบเสนอราคา
+          </span>
+        </div>
+      )}
+
       {/* Line-item table */}
       <div className="overflow-x-auto rounded-lg border border-[#ece7db] bg-white shadow-1">
-        <table className="w-full min-w-[900px] text-left text-body-sm">
+        <table className="w-full min-w-[1180px] text-left text-body-sm">
           <thead className="border-b border-[#f0ece2] text-caption font-medium uppercase tracking-wide text-text-secondary">
             <tr>
-              <th className="px-4 py-3 w-40">Section</th>
-              <th className="px-4 py-3">Description</th>
-              <th className="px-4 py-3 w-28">Size</th>
-              <th className="px-4 py-3 w-24">Qty</th>
-              <th className="px-4 py-3 w-24">Unit</th>
-              <th className="px-4 py-3 w-32">Unit Price</th>
-              <th className="px-4 py-3 w-32 text-right">Total</th>
+              <th className="px-2 py-3 w-32">Section</th>
+              <th className="px-2 py-3">Description</th>
+              <th className="px-2 py-3 w-24">Size</th>
+              <th className="px-2 py-3 w-20">Qty</th>
+              <th className="px-2 py-3 w-20">Unit</th>
+              <th className="px-2 py-3 w-28">ค่าวัสดุ/หน่วย</th>
+              <th className="px-2 py-3 w-28">ค่าแรง/หน่วย</th>
+              <th className="px-2 py-3 w-20">กำไร %</th>
+              <th className="px-2 py-3 w-28">ราคาขาย/หน่วย</th>
+              <th className="px-2 py-3 w-32 text-right">Total</th>
               {editable && <th className="px-2 py-3 w-8" />}
             </tr>
           </thead>
@@ -256,7 +443,7 @@ export function BoqFlatEditor({
             {rows.length === 0 ? (
               <tr>
                 <td
-                  colSpan={editable ? 8 : 7}
+                  colSpan={editable ? 11 : 10}
                   className="px-4 py-8 text-center text-text-secondary"
                 >
                   ยังไม่มีรายการ — กด “+ เพิ่มรายการ” เพื่อเริ่ม
@@ -265,7 +452,7 @@ export function BoqFlatEditor({
             ) : (
               rows.map((r) => (
                 <tr key={r.id}>
-                  <td className="px-4 py-2">
+                  <td className="px-2 py-2">
                     <input
                       value={r.sectionLabel}
                       disabled={!editable}
@@ -278,20 +465,37 @@ export function BoqFlatEditor({
                       className={cellInput}
                     />
                   </td>
-                  <td className="px-4 py-2">
+                  <td className="px-2 py-2">
                     <div className="space-y-1">
                       {editable && priceCatalog.length > 0 && (
                         <select
                           value=""
                           onChange={(e) => {
                             const picked = priceCatalog.find(
-                              (p) => p.id === e.target.value
+                              (p) => p.id === e.target.value,
                             );
                             if (!picked) return;
+                            // ราคากลาง is cost; the price follows from it.
+                            const {
+                              materialCost,
+                              laborCost,
+                              profitPct,
+                              unitPrice,
+                            } = repriceLine(
+                              { ...r, unitPrice: 0 },
+                              {
+                                materialCost: picked.materialCost,
+                                laborCost: picked.laborCost,
+                              },
+                              defaultPct,
+                            );
                             const patch = {
                               description: picked.name,
                               unit: picked.unit ?? r.unit,
-                              unitPrice: picked.materialCost + picked.laborCost,
+                              materialCost,
+                              laborCost,
+                              profitPct,
+                              unitPrice,
                             };
                             patchRow(r.id, patch);
                             saveLine(r.id, patch);
@@ -301,7 +505,8 @@ export function BoqFlatEditor({
                           <option value="">— เลือกจากราคากลาง —</option>
                           {priceCatalog.map((p) => (
                             <option key={p.id} value={p.id}>
-                              {p.name} ({formatBaht(p.materialCost + p.laborCost, true)})
+                              {p.name} (
+                              {formatBaht(p.materialCost + p.laborCost, true)})
                             </option>
                           ))}
                         </select>
@@ -319,7 +524,7 @@ export function BoqFlatEditor({
                       />
                     </div>
                   </td>
-                  <td className="px-4 py-2">
+                  <td className="px-2 py-2">
                     <input
                       value={r.size}
                       disabled={!editable}
@@ -328,7 +533,7 @@ export function BoqFlatEditor({
                       className={cellInput}
                     />
                   </td>
-                  <td className="px-4 py-2">
+                  <td className="px-2 py-2">
                     <DecimalInput
                       value={r.quantity}
                       disabled={!editable}
@@ -339,7 +544,7 @@ export function BoqFlatEditor({
                       className={cellInput}
                     />
                   </td>
-                  <td className="px-4 py-2">
+                  <td className="px-2 py-2">
                     <input
                       value={r.unit}
                       disabled={!editable}
@@ -348,18 +553,59 @@ export function BoqFlatEditor({
                       className={cellInput}
                     />
                   </td>
-                  <td className="px-4 py-2">
+                  <td className="px-2 py-2">
+                    <DecimalInput
+                      value={r.materialCost}
+                      disabled={!editable}
+                      onCommit={(n) => {
+                        const materialCost = round2(Math.max(0, n));
+                        if (materialCost !== r.materialCost) {
+                          reprice(r, { materialCost });
+                        }
+                      }}
+                      ariaLabel="ค่าวัสดุต่อหน่วย"
+                      className={`${cellInput} text-right tabular-nums`}
+                    />
+                  </td>
+                  <td className="px-2 py-2">
+                    <DecimalInput
+                      value={r.laborCost}
+                      disabled={!editable}
+                      onCommit={(n) => {
+                        const laborCost = round2(Math.max(0, n));
+                        if (laborCost !== r.laborCost) {
+                          reprice(r, { laborCost });
+                        }
+                      }}
+                      ariaLabel="ค่าแรงต่อหน่วย"
+                      className={`${cellInput} text-right tabular-nums`}
+                    />
+                  </td>
+                  <td className="px-2 py-2">
+                    <ProfitCell
+                      line={r}
+                      editable={editable}
+                      onCommit={(profitPct) => reprice(r, { profitPct })}
+                    />
+                  </td>
+                  <td className="px-2 py-2">
                     <DecimalInput
                       value={r.unitPrice}
                       disabled={!editable}
-                      onCommit={(unitPrice) => {
-                        patchRow(r.id, { unitPrice });
-                        saveLine(r.id, { unitPrice });
+                      onCommit={(n) => {
+                        const unitPrice = round2(n);
+                        // Blur fires on every visit; only a real change
+                        // takes the line off its กำไร %.
+                        if (unitPrice === r.unitPrice) return;
+                        const patch = { unitPrice, profitPct: null };
+                        patchRow(r.id, patch);
+                        saveLine(r.id, patch);
                       }}
-                      className={cellInput}
+                      ariaLabel="ราคาขายต่อหน่วย"
+                      className={`${cellInput} text-right tabular-nums`}
                     />
                   </td>
-                  <td className="px-4 py-2 text-right font-semibold tabular-nums text-text-primary">
+                  <td className="px-2 py-2 text-right font-semibold tabular-nums text-text-primary">
                     {formatBaht(round2(r.quantity * r.unitPrice), true)}
                   </td>
                   {editable && (
@@ -414,9 +660,7 @@ export function BoqFlatEditor({
             </div>
 
             {milestones.length === 0 ? (
-              <p className="text-caption text-text-secondary">
-                ยังไม่มีงวดงาน
-              </p>
+              <p className="text-caption text-text-secondary">ยังไม่มีงวดงาน</p>
             ) : (
               <div className="space-y-2">
                 {milestones.map((m, idx) => (
@@ -437,12 +681,14 @@ export function BoqFlatEditor({
                         onBlur={() => saveMilestones(milestones)}
                         className="h-9 w-20 rounded-md border border-[#e2ddd0] bg-[#f6f3ec] px-2 text-right text-body-sm tabular-nums focus:border-primary-600 focus:bg-white focus:outline-none"
                       />
-                      <span className="text-caption text-text-secondary">%</span>
+                      <span className="text-caption text-text-secondary">
+                        %
+                      </span>
                     </div>
                     <span className="flex-1 text-right text-body-sm tabular-nums text-text-primary">
                       {formatBaht(
                         round2((totals.grandTotal * (m.percent || 0)) / 100),
-                        true
+                        true,
                       )}
                     </span>
                     {editable && (
@@ -502,129 +748,135 @@ export function BoqFlatEditor({
           </div>
         </div>
 
-        <div className="w-full rounded-lg border border-[#ece7db] bg-white p-5 shadow-1 lg:max-w-sm lg:justify-self-end">
-          <label className="flex items-center justify-between py-1.5 text-body-sm text-text-primary">
-            คิด VAT 7%
-            <input
-              type="checkbox"
-              checked={vat}
-              disabled={!editable}
-              onChange={(e) => {
-                setVat(e.target.checked);
-                saveHeader({ vatEnabled: e.target.checked });
-              }}
-              className="h-4 w-4 rounded border-border text-primary-700"
-            />
-          </label>
-          <label className="flex items-center justify-between py-1.5 text-body-sm text-text-primary">
-            ค่าดำเนินการ 10%
-            <input
-              type="checkbox"
-              checked={fee}
-              disabled={!editable}
-              onChange={(e) => {
-                setFee(e.target.checked);
-                saveHeader({ feeEnabled: e.target.checked });
-              }}
-              className="h-4 w-4 rounded border-border text-primary-700"
-            />
-          </label>
-          <label className="flex items-start justify-between gap-3 py-1.5 text-body-sm text-text-primary">
-            <span>
-              หัก WHT 3%
-              <span className="block text-caption text-text-secondary">
-                บวกราคาคุม 3% เฉลี่ยลงทุกรายการ ให้ได้ยอดเท่าเดิมหลังถูกหัก
+        <div className="w-full space-y-4 lg:max-w-sm lg:justify-self-end">
+          {costs.cost > 0 && (
+            <CostCard costs={costs} feeExcluded={fee ? totals.fee : 0} />
+          )}
+          <div className="rounded-lg border border-[#ece7db] bg-white p-5 shadow-1">
+            <label className="flex items-center justify-between py-1.5 text-body-sm text-text-primary">
+              คิด VAT 7%
+              <input
+                type="checkbox"
+                checked={vat}
+                disabled={!editable}
+                onChange={(e) => {
+                  setVat(e.target.checked);
+                  saveHeader({ vatEnabled: e.target.checked });
+                }}
+                className="h-4 w-4 rounded border-border text-primary-700"
+              />
+            </label>
+            <label className="flex items-center justify-between py-1.5 text-body-sm text-text-primary">
+              ค่าดำเนินการ 10%
+              <input
+                type="checkbox"
+                checked={fee}
+                disabled={!editable}
+                onChange={(e) => {
+                  setFee(e.target.checked);
+                  saveHeader({ feeEnabled: e.target.checked });
+                }}
+                className="h-4 w-4 rounded border-border text-primary-700"
+              />
+            </label>
+            <label className="flex items-start justify-between gap-3 py-1.5 text-body-sm text-text-primary">
+              <span>
+                หัก WHT 3%
+                <span className="block text-caption text-text-secondary">
+                  บวกราคาคุม 3% เฉลี่ยลงทุกรายการ ให้ได้ยอดเท่าเดิมหลังถูกหัก
+                </span>
               </span>
-            </span>
-            <input
-              type="checkbox"
-              checked={wht}
-              disabled={!editable}
-              onChange={(e) => {
-                setWht(e.target.checked);
-                saveHeader({ whtEnabled: e.target.checked });
-              }}
-              className="mt-0.5 h-4 w-4 shrink-0 rounded border-border text-primary-700"
-            />
-          </label>
+              <input
+                type="checkbox"
+                checked={wht}
+                disabled={!editable}
+                onChange={(e) => {
+                  setWht(e.target.checked);
+                  saveHeader({ whtEnabled: e.target.checked });
+                }}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded border-border text-primary-700"
+              />
+            </label>
 
-          <div className="mt-3 space-y-1.5 border-t border-[#f0ece2] pt-3">
-            <div className="flex justify-between text-body-sm text-text-secondary">
-              <span>{wht ? "ราคาตามที่กรอก" : "Subtotal"}</span>
-              <span className="tabular-nums text-text-primary">
-                {formatBaht(totals.baseSubtotal, true)}
-              </span>
-            </div>
-            {wht && (
-              <>
+            <div className="mt-3 space-y-1.5 border-t border-[#f0ece2] pt-3">
+              <div className="flex justify-between text-body-sm text-text-secondary">
+                <span>{wht ? "ราคาตามที่กรอก" : "Subtotal"}</span>
+                <span className="tabular-nums text-text-primary">
+                  {formatBaht(totals.baseSubtotal, true)}
+                </span>
+              </div>
+              {wht && (
+                <>
+                  <div className="flex justify-between text-body-sm text-text-secondary">
+                    <span>บวกราคาคุม 3%</span>
+                    <span className="tabular-nums text-text-primary">
+                      + {formatBaht(totals.grossUp, true)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-body-sm text-text-secondary">
+                    <span>Subtotal (ราคาที่เสนอ)</span>
+                    <span className="tabular-nums text-text-primary">
+                      {formatBaht(totals.subtotal, true)}
+                    </span>
+                  </div>
+                </>
+              )}
+              {fee && (
                 <div className="flex justify-between text-body-sm text-text-secondary">
-                  <span>บวกราคาคุม 3%</span>
+                  <span>ค่าดำเนินการ 10%</span>
                   <span className="tabular-nums text-text-primary">
-                    + {formatBaht(totals.grossUp, true)}
+                    {formatBaht(totals.fee, true)}
                   </span>
                 </div>
+              )}
+              {fee && (
                 <div className="flex justify-between text-body-sm text-text-secondary">
-                  <span>Subtotal (ราคาที่เสนอ)</span>
+                  <span>ยอดก่อน VAT</span>
                   <span className="tabular-nums text-text-primary">
-                    {formatBaht(totals.subtotal, true)}
+                    {formatBaht(totals.preVat, true)}
                   </span>
                 </div>
-              </>
-            )}
-            {fee && (
-              <div className="flex justify-between text-body-sm text-text-secondary">
-                <span>ค่าดำเนินการ 10%</span>
-                <span className="tabular-nums text-text-primary">
-                  {formatBaht(totals.fee, true)}
+              )}
+              {vat && (
+                <div className="flex justify-between text-body-sm text-text-secondary">
+                  <span>VAT 7%</span>
+                  <span className="tabular-nums text-text-primary">
+                    {formatBaht(totals.vat, true)}
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between border-t border-[#f0ece2] pt-2 text-body font-bold text-text-primary">
+                <span>Grand Total</span>
+                <span className="tabular-nums">
+                  {formatBaht(totals.grandTotal, true)}
                 </span>
               </div>
-            )}
-            {fee && (
-              <div className="flex justify-between text-body-sm text-text-secondary">
-                <span>ยอดก่อน VAT</span>
-                <span className="tabular-nums text-text-primary">
-                  {formatBaht(totals.preVat, true)}
-                </span>
-              </div>
-            )}
-            {vat && (
-              <div className="flex justify-between text-body-sm text-text-secondary">
-                <span>VAT 7%</span>
-                <span className="tabular-nums text-text-primary">
-                  {formatBaht(totals.vat, true)}
-                </span>
-              </div>
-            )}
-            <div className="flex justify-between border-t border-[#f0ece2] pt-2 text-body font-bold text-text-primary">
-              <span>Grand Total</span>
-              <span className="tabular-nums">
-                {formatBaht(totals.grandTotal, true)}
-              </span>
+              {wht && (
+                <div className="mt-2 rounded-md bg-[#faf8f3] p-2.5 text-caption text-text-secondary">
+                  <p className="mb-1 font-medium text-text-primary">
+                    ไม่แสดงในใบเสนอราคา (ข้อมูลภายใน)
+                  </p>
+                  <div className="flex justify-between">
+                    <span>ลูกค้าหัก ณ ที่จ่าย 3%</span>
+                    <span className="tabular-nums">
+                      - {formatBaht(totals.wht, true)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>ได้รับจริง</span>
+                    <span className="tabular-nums text-text-primary">
+                      {formatBaht(totals.netReceived, true)}
+                    </span>
+                  </div>
+                  <p className="mt-1">
+                    คิดเป็นค่างานก่อน VAT{" "}
+                    {formatBaht(round2(totals.preVat - totals.wht), true)}{" "}
+                    เท่ากับยอด
+                    {fee ? "ค่างาน + ค่าดำเนินการ" : "ค่างาน"}ที่ตั้งไว้
+                  </p>
+                </div>
+              )}
             </div>
-            {wht && (
-              <div className="mt-2 rounded-md bg-[#faf8f3] p-2.5 text-caption text-text-secondary">
-                <p className="mb-1 font-medium text-text-primary">
-                  ไม่แสดงในใบเสนอราคา (ข้อมูลภายใน)
-                </p>
-                <div className="flex justify-between">
-                  <span>ลูกค้าหัก ณ ที่จ่าย 3%</span>
-                  <span className="tabular-nums">
-                    - {formatBaht(totals.wht, true)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>ได้รับจริง</span>
-                  <span className="tabular-nums text-text-primary">
-                    {formatBaht(totals.netReceived, true)}
-                  </span>
-                </div>
-                <p className="mt-1">
-                  คิดเป็นค่างานก่อน VAT{" "}
-                  {formatBaht(round2(totals.preVat - totals.wht), true)} เท่ากับยอด
-                  {fee ? "ค่างาน + ค่าดำเนินการ" : "ค่างาน"}ที่ตั้งไว้
-                </p>
-              </div>
-            )}
           </div>
         </div>
       </div>
