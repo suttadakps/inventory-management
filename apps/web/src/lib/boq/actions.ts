@@ -10,6 +10,7 @@ import {
   isBoqEditable,
 } from "./permissions";
 import { clampProfitPct } from "./quote-math";
+import { syncProjectValue } from "./project-value";
 import * as repo from "./repository";
 import type { BoqContext } from "./repository";
 
@@ -90,6 +91,7 @@ async function copyAndRedirect(
     throw new Error("Not authorized for this project.");
 
   const id = await repo.copyBoq(boqId, user.id, suffix);
+  await syncProjectValue(ctx.projectId);
   revalidatePath(`/projects/${ctx.projectId}/boq`);
   redirect(`/projects/${ctx.projectId}/boq/${id}`);
 }
@@ -121,10 +123,12 @@ async function transition(
 
   if (to === "archived") {
     await repo.softDeleteBoq(boqId, user.id);
+    await syncProjectValue(ctx.projectId);
     revalidatePath(`/projects/${ctx.projectId}/boq`);
     redirect(`/projects/${ctx.projectId}/boq`);
   }
   await repo.setBoqStatus(boqId, to, user.id);
+  await syncProjectValue(ctx.projectId);
   revalidateBoq({ projectId: ctx.projectId, boqId });
   redirect(`/projects/${ctx.projectId}/boq/${boqId}`);
 }
@@ -382,6 +386,9 @@ export async function updateBoqLineAction(
     const user = await requireUser();
     const ctx = await authorizeEdit(user, await repo.flatLineContext(lineId));
     await repo.updateFlatLine(lineId, patch);
+    if (patch.quantity !== undefined || patch.unitPrice !== undefined) {
+      await syncProjectValue(ctx.projectId);
+    }
     revalidateBoq(ctx);
     return ok;
   } catch (e) {
@@ -397,6 +404,7 @@ export async function applyBoqProfitAction(
     const user = await requireUser();
     const ctx = await authorizeEdit(user, await repo.getBoqContext(boqId));
     await repo.applyProfitPct(boqId, clampProfitPct(profitPct));
+    await syncProjectValue(ctx.projectId);
     revalidateBoq(ctx);
     return ok;
   } catch (e) {
@@ -411,6 +419,7 @@ export async function deleteBoqLineAction(
     const user = await requireUser();
     const ctx = await authorizeEdit(user, await repo.flatLineContext(lineId));
     await repo.deleteFlatLine(lineId);
+    await syncProjectValue(ctx.projectId);
     revalidateBoq(ctx);
     return ok;
   } catch (e) {
@@ -426,6 +435,10 @@ export async function updateBoqHeaderAction(
     const user = await requireUser();
     const ctx = await authorizeEdit(user, await repo.getBoqContext(boqId));
     await repo.updateBoqHeader(boqId, patch);
+    const { vatEnabled, whtEnabled, feeEnabled } = patch;
+    if ([vatEnabled, whtEnabled, feeEnabled].some((f) => f !== undefined)) {
+      await syncProjectValue(ctx.projectId);
+    }
     revalidateBoq(ctx);
     return ok;
   } catch (e) {
