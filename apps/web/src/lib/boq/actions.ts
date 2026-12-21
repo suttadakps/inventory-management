@@ -90,6 +90,11 @@ async function copyAndRedirect(
     throw new Error("Not authorized for this project.");
 
   const id = await repo.copyBoq(boqId, user.id, suffix);
+  // Standalone BOQ (no project) lives under /boq, not under a project.
+  if (!ctx.projectId) {
+    revalidatePath("/boq");
+    redirect(`/boq/${id}`);
+  }
   revalidatePath(`/projects/${ctx.projectId}/boq`);
   redirect(`/projects/${ctx.projectId}/boq/${id}`);
 }

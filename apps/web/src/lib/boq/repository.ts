@@ -379,7 +379,34 @@ export async function createBoq(
   return boq.id;
 }
 
-/** Deep-copy a BOQ into a new draft version (Duplicate / New Version). */
+/** What a copied line keeps: everything but its id, parent and timestamps. */
+function itemContent(i: ItemRow) {
+  return {
+    materialId: i.materialId,
+    supplierId: i.supplierId,
+    itemCode: i.itemCode,
+    sectionLabel: i.sectionLabel,
+    description: i.description,
+    size: i.size,
+    unit: i.unit,
+    quantity: i.quantity,
+    materialCost: i.materialCost,
+    laborCost: i.laborCost,
+    equipmentCost: i.equipmentCost,
+    overhead: i.overhead,
+    profitPct: i.profitPct,
+    sellingPrice: i.sellingPrice,
+    notes: i.notes,
+    sortOrder: i.sortOrder,
+  };
+}
+
+/**
+ * Deep-copy a BOQ into a new draft version (Duplicate / New Version).
+ *
+ * Carries both the flat lines the editor works on and the older section tree.
+ * docNo and docDate stay behind: a copy must not reuse an issued เลขที่.
+ */
 export async function copyBoq(
   sourceBoqId: string,
   actorId: string,
@@ -387,7 +414,7 @@ export async function copyBoq(
 ): Promise<string> {
   const source = await prisma.boq.findUnique({
     where: { id: sourceBoqId },
-    include: treeInclude,
+    include: { ...treeInclude, lineItems: { orderBy: { sortOrder: "asc" } } },
   });
   if (!source) throw new Error("Source BOQ not found.");
 
@@ -409,11 +436,26 @@ export async function copyBoq(
         clientName: source.clientName,
         clientTaxId: source.clientTaxId,
         clientAddress: source.clientAddress,
+        proposerName: source.proposerName,
+        vatEnabled: source.vatEnabled,
+        whtEnabled: source.whtEnabled,
+        feeEnabled: source.feeEnabled,
+        paymentSchedule: source.paymentSchedule ?? undefined,
+        profitPct: source.profitPct,
         createdById: actorId,
         updatedById: actorId,
       },
       select: { id: true },
     });
+
+    if (source.lineItems.length > 0) {
+      await tx.boqItem.createMany({
+        data: source.lineItems.map((i) => ({
+          ...itemContent(i),
+          boqId: boq.id,
+        })),
+      });
+    }
 
     for (const s of source.sections) {
       const section = await tx.boqSection.create({
@@ -428,20 +470,8 @@ export async function copyBoq(
         if (c.items.length > 0) {
           await tx.boqItem.createMany({
             data: c.items.map((i) => ({
+              ...itemContent(i),
               categoryId: category.id,
-              materialId: i.materialId,
-              supplierId: i.supplierId,
-              itemCode: i.itemCode,
-              description: i.description,
-              unit: i.unit,
-              quantity: i.quantity,
-              materialCost: i.materialCost,
-              laborCost: i.laborCost,
-              equipmentCost: i.equipmentCost,
-              overhead: i.overhead,
-              sellingPrice: i.sellingPrice,
-              notes: i.notes,
-              sortOrder: i.sortOrder,
             })),
           });
         }
