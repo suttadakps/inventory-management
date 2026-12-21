@@ -1,6 +1,7 @@
 import { Prisma, type QuotationStatus } from "@artiverges/database";
 import { prisma } from "@/lib/db";
 import type { CurrentUser } from "@/lib/auth/session";
+import { FEE_RATE, VAT_RATE, computeQuote } from "@/lib/boq/quote-math";
 import { computeQuotationTotals, type DiscountType } from "./calc";
 import { visibleQuotationStatuses, canManageQuotation } from "./permissions";
 
@@ -69,7 +70,8 @@ export type ApprovedBoqOption = {
   id: string;
   version: number;
   title: string | null;
-  sellingTotal: number;
+  /** The grand total a quotation generated from it comes to. */
+  quoteTotal: number;
 };
 
 export type QuotationWriteInput = {
@@ -99,6 +101,98 @@ function isExpired(status: QuotationStatus, expiry: Date | null): boolean {
   today.setHours(0, 0, 0, 0);
   return expiry < today;
 }
+
+/** Everything on a BOQ that decides what a quotation raised from it says. */
+const boqQuoteInclude = {
+  lineItems: { orderBy: { sortOrder: "asc" } },
+  sections: {
+    orderBy: { sortOrder: "asc" },
+    include: {
+      categories: {
+        orderBy: { sortOrder: "asc" },
+        include: { items: { orderBy: { sortOrder: "asc" } } },
+      },
+    },
+  },
+} satisfies Prisma.BoqInclude;
+
+type BoqQuoteRow = Prisma.BoqGetPayload<{ include: typeof boqQuoteInclude }>;
+
+type BoqQuoteLine = {
+  description: string;
+  unit: string | null;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+};
+
+const round2 = (n: number): number => Math.round((n + Number.EPSILON) * 100) / 100;
+
+/**
+ * The lines and VAT % a quotation takes from its BOQ.
+ *
+ * Flat lines are quoted as the BOQ's own ใบเสนอราคา prints them: the 3% cover
+ * folded into each price and VAT as set there. A quotation has no field for
+ * ค่าดำเนินการ, so it goes in as the last line, which keeps both documents on
+ * one grand total. A BOQ holding only the old section tree is quoted at its
+ * plain selling prices, as it always was.
+ */
+function quoteFromBoq(boq: BoqQuoteRow): {
+  lines: BoqQuoteLine[];
+  taxPct: number;
+} {
+  if (boq.lineItems.length === 0) {
+    const lines = boq.sections.flatMap((s) =>
+      s.categories.flatMap((c) =>
+        c.items.map((i) => {
+          const quantity = num(i.quantity);
+          const unitPrice = num(i.sellingPrice);
+          return {
+            description: `${c.name}: ${i.description}`,
+            unit: i.unit,
+            quantity,
+            unitPrice,
+            lineTotal: round2(quantity * unitPrice),
+          };
+        })
+      )
+    );
+    return { lines, taxPct: 0 };
+  }
+
+  const quote = computeQuote(
+    boq.lineItems.map((i) => ({
+      quantity: num(i.quantity),
+      unitPrice: num(i.sellingPrice),
+    })),
+    boq
+  );
+  const lines: BoqQuoteLine[] = boq.lineItems.map((i, idx) => ({
+    description: i.size ? `${i.description} (${i.size})` : i.description,
+    unit: i.unit,
+    quantity: quote.lines[idx]!.quantity,
+    unitPrice: quote.lines[idx]!.unitPrice,
+    lineTotal: quote.lines[idx]!.amount,
+  }));
+  if (quote.fee > 0) {
+    lines.push({
+      description: `ค่าดำเนินการ ${round2(FEE_RATE * 100)}%`,
+      unit: null,
+      quantity: 1,
+      unitPrice: quote.fee,
+      lineTotal: quote.fee,
+    });
+  }
+  return { lines, taxPct: boq.vatEnabled ? round2(VAT_RATE * 100) : 0 };
+}
+
+const quoteTotals = (quote: { lines: BoqQuoteLine[]; taxPct: number }) =>
+  computeQuotationTotals({
+    subtotal: round2(quote.lines.reduce((sum, l) => sum + l.lineTotal, 0)),
+    discountType: "amount",
+    discountValue: 0,
+    taxPct: quote.taxPct,
+  });
 
 async function canViewProjectQuotations(
   user: CurrentUser,
@@ -244,33 +338,15 @@ export async function listApprovedBoqs(
   const boqs = await prisma.boq.findMany({
     where: { projectId, status: "approved", deletedAt: null },
     orderBy: { version: "desc" },
-    select: {
-      id: true,
-      version: true,
-      title: true,
-      sections: {
-        select: {
-          categories: {
-            select: { items: { select: { quantity: true, sellingPrice: true } } },
-          },
-        },
-      },
-    },
+    include: boqQuoteInclude,
   });
 
-  return boqs.map((b) => {
-    let sellingTotal = 0;
-    for (const s of b.sections)
-      for (const c of s.categories)
-        for (const i of c.items)
-          sellingTotal += num(i.quantity) * num(i.sellingPrice);
-    return {
-      id: b.id,
-      version: b.version,
-      title: b.title,
-      sellingTotal: Math.round(sellingTotal * 100) / 100,
-    };
-  });
+  return boqs.map((b) => ({
+    id: b.id,
+    version: b.version,
+    title: b.title,
+    quoteTotal: quoteTotals(quoteFromBoq(b)).total,
+  }));
 }
 
 export async function getQuotationContext(
@@ -309,52 +385,17 @@ export async function generateFromBoq(
   const boq = await prisma.boq.findFirst({
     where: { id: boqId, projectId, status: "approved", deletedAt: null },
     include: {
+      ...boqQuoteInclude,
       project: { select: { clientId: true } },
-      sections: {
-        orderBy: { sortOrder: "asc" },
-        include: {
-          categories: {
-            orderBy: { sortOrder: "asc" },
-            include: { items: { orderBy: { sortOrder: "asc" } } },
-          },
-        },
-      },
     },
   });
   if (!boq || !boq.project)
     throw new Error("Approved BOQ not found for this project.");
   const clientId = boq.project.clientId;
 
-  // Snapshot selling lines from the BOQ.
-  const lines: {
-    description: string;
-    unit: string | null;
-    quantity: number;
-    unitPrice: number;
-    lineTotal: number;
-    sortOrder: number;
-  }[] = [];
-  let order = 0;
-  let subtotal = 0;
-  for (const s of boq.sections) {
-    for (const c of s.categories) {
-      for (const i of c.items) {
-        const quantity = num(i.quantity);
-        const unitPrice = num(i.sellingPrice);
-        const lineTotal = Math.round(quantity * unitPrice * 100) / 100;
-        subtotal += lineTotal;
-        lines.push({
-          description: `${c.name}: ${i.description}`,
-          unit: i.unit,
-          quantity,
-          unitPrice,
-          lineTotal,
-          sortOrder: order++,
-        });
-      }
-    }
-  }
-  subtotal = Math.round(subtotal * 100) / 100;
+  // Snapshot what the BOQ quotes today.
+  const quote = quoteFromBoq(boq);
+  const totals = quoteTotals(quote);
 
   const issue = new Date();
   const expiry = new Date();
@@ -385,19 +426,23 @@ export async function generateFromBoq(
         discountType: "amount",
         discountValue: 0,
         discount: 0,
-        taxPct: 0,
-        taxAmount: 0,
-        subtotal,
-        total: subtotal,
+        taxPct: quote.taxPct,
+        taxAmount: totals.taxAmount,
+        subtotal: totals.subtotal,
+        total: totals.total,
         createdById: actorId,
         updatedById: actorId,
       },
       select: { id: true },
     });
 
-    if (lines.length > 0) {
+    if (quote.lines.length > 0) {
       await tx.quotationItem.createMany({
-        data: lines.map((l) => ({ quotationId: quotation.id, ...l })),
+        data: quote.lines.map((l, sortOrder) => ({
+          quotationId: quotation.id,
+          sortOrder,
+          ...l,
+        })),
       });
     }
     return quotation.id;

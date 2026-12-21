@@ -40,7 +40,7 @@ export function GenerateQuotation({
           {approvedBoqs.map((b) => (
             <option key={b.id} value={b.id}>
               {(b.title ?? `BOQ v${b.version}`) +
-                ` · v${b.version} · ${formatMoney(b.sellingTotal, true)}`}
+                ` · v${b.version} · ${formatMoney(b.quoteTotal, true)}`}
             </option>
           ))}
         </Select>
