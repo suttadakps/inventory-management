@@ -454,11 +454,16 @@ export async function copyBoq(
   });
   if (!source) throw new Error("Source BOQ not found.");
 
-  const max = await prisma.boq.aggregate({
-    where: { projectId: source.projectId },
-    _max: { version: true },
-  });
-  const version = (max._max.version ?? 0) + 1;
+  // Versions count within a project. Standalone BOQs are unrelated documents,
+  // so a copy of one starts at v1 like any other new standalone BOQ.
+  let version = 1;
+  if (source.projectId) {
+    const max = await prisma.boq.aggregate({
+      where: { projectId: source.projectId },
+      _max: { version: true },
+    });
+    version = (max._max.version ?? 0) + 1;
+  }
 
   return prisma.$transaction(async (tx) => {
     const boq = await tx.boq.create({
@@ -1070,8 +1075,8 @@ export async function updateBoqHeader(
 
 // ---- Global BOQ list (across all projects in the user's scope) ---------------
 
+/** Projects a non-internal user can see (internal staff see all of them). */
 function boqProjectScope(user: CurrentUser): Prisma.ProjectWhereInput {
-  if (canViewAllProjects(user.role)) return {};
   if (user.role === "client") return { client: { portalUserId: user.id } };
   return {
     OR: [
@@ -1093,11 +1098,18 @@ export type BoqGlobalRow = {
 
 export async function listAllBoqs(user: CurrentUser): Promise<BoqGlobalRow[]> {
   assertCanSeeMoney(user);
-  const internal = canViewAllProjects(user.role);
-  // Standalone BOQs (no project): internal staff see all; others see own.
-  const standalone: Prisma.BoqWhereInput = internal
-    ? { projectId: null }
-    : { projectId: null, createdById: user.id };
+  // Internal staff see every BOQ, so they get no scope filter at all. Do not
+  // write it as `OR: [{ project: {} }, { projectId: null }]`: Prisma drops the
+  // empty `project` branch, which hides every project BOQ.
+  // Others see BOQs of their projects plus standalone ones they created.
+  const scope: Prisma.BoqWhereInput = canViewAllProjects(user.role)
+    ? {}
+    : {
+        OR: [
+          { project: boqProjectScope(user) },
+          { projectId: null, createdById: user.id },
+        ],
+      };
 
   // Push the status restriction into the query itself instead of fetching
   // `take: 300` rows and filtering afterward — otherwise a role limited to
@@ -1108,7 +1120,7 @@ export async function listAllBoqs(user: CurrentUser): Promise<BoqGlobalRow[]> {
   const boqs = await prisma.boq.findMany({
     where: {
       deletedAt: null,
-      OR: [{ project: boqProjectScope(user) }, standalone],
+      ...scope,
       ...(visible ? { status: { in: visible as BoqStatus[] } } : {}),
     },
     orderBy: { updatedAt: "desc" },

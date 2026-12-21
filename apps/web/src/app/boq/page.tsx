@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth/session";
 import { listAllBoqs } from "@/lib/boq/repository";
 import { canManageBoq } from "@/lib/boq/permissions";
 import { listProjects } from "@/lib/projects/repository";
-import { createBoqAction } from "@/lib/boq/actions";
+import { createBoqAction, duplicateBoqAction } from "@/lib/boq/actions";
 import { BoqStatusBadge } from "@/components/boq/BoqStatusBadge";
 import { ContentCard } from "@/components/ui/ContentCard";
 import { Select } from "@/components/ui/Select";
@@ -113,6 +113,11 @@ export default async function BoqIndexPage() {
                 <th className="px-6 py-3">สถานะ</th>
                 <th className="px-6 py-3 text-right">ยอดรวม</th>
                 <th className="px-6 py-3">อัปเดตล่าสุด</th>
+                {canManage && (
+                  <th className="px-6 py-3 text-right">
+                    <span className="sr-only">การจัดการ</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-[#f0ece2]">
@@ -159,6 +164,19 @@ export default async function BoqIndexPage() {
                   <td className="px-6 py-4 align-top text-text-secondary">
                     {dateFmt.format(new Date(b.updatedAt))}
                   </td>
+                  {canManage && (
+                    <td className="px-6 py-4 text-right align-top">
+                      <form action={duplicateBoqAction}>
+                        <input type="hidden" name="boqId" value={b.id} />
+                        <button
+                          type="submit"
+                          className="whitespace-nowrap text-body-sm text-text-secondary hover:underline"
+                        >
+                          ทำสำเนา
+                        </button>
+                      </form>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

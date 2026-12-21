@@ -15,6 +15,7 @@ import {
   approveBoqAction,
   reopenBoqAction,
   archiveBoqAction,
+  duplicateBoqAction,
 } from "@/lib/boq/actions";
 import { BoqStatusBadge } from "@/components/boq/BoqStatusBadge";
 import { BoqFlatEditorLazy } from "@/components/boq/BoqFlatEditorLazy";
@@ -120,6 +121,13 @@ export default async function StandaloneBoqDetailPage({
                   label="เปิดแก้ไข"
                 />
               )}
+            {canManage && (
+              <WorkflowButton
+                action={duplicateBoqAction}
+                boqId={boqId}
+                label="ทำสำเนา"
+              />
+            )}
             {canManage && doc.status !== "archived" && (
               <WorkflowButton
                 action={archiveBoqAction}
