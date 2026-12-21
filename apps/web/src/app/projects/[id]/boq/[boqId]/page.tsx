@@ -137,7 +137,7 @@ export default async function BoqDetailPage({
         key={signature}
         doc={doc}
         editable={editable}
-        printHref={`/projects/${projectId}/boq/${boqId}/print`}
+        printHref={`/billing/boq/${boqId}`}
         priceCatalog={priceCatalog}
       />
     </div>

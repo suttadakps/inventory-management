@@ -27,7 +27,9 @@ export function computeQuotationTotals(input: {
       : input.discountValue || 0;
   const discountAmount = round2(Math.min(Math.max(0, rawDiscount), subtotal));
   const taxable = round2(subtotal - discountAmount);
-  const taxAmount = round2((taxable * (input.taxPct || 0)) / 100);
+  // Rate first, as the BOQ's computeQuote does: x * 7 / 100 and x * 0.07 round
+  // to different satang when the VAT falls on an exact half.
+  const taxAmount = round2(taxable * ((input.taxPct || 0) / 100));
   const total = round2(taxable + taxAmount);
   return { subtotal: round2(subtotal), discountAmount, taxable, taxAmount, total };
 }

@@ -1,7 +1,7 @@
 import { Prisma, type QuotationStatus } from "@artiverges/database";
 import { prisma } from "@/lib/db";
 import type { CurrentUser } from "@/lib/auth/session";
-import { FEE_RATE, VAT_RATE, computeQuote } from "@/lib/boq/quote-math";
+import { VAT_RATE, computeQuote } from "@/lib/boq/quote-math";
 import { computeQuotationTotals, type DiscountType } from "./calc";
 import { visibleQuotationStatuses, canManageQuotation } from "./permissions";
 
@@ -167,17 +167,20 @@ function quoteFromBoq(boq: BoqQuoteRow): {
     })),
     boq
   );
-  const lines: BoqQuoteLine[] = boq.lineItems.map((i, idx) => ({
-    description: i.size ? `${i.description} (${i.size})` : i.description,
-    unit: i.unit,
-    quantity: quote.lines[idx]!.quantity,
-    unitPrice: quote.lines[idx]!.unitPrice,
-    lineTotal: quote.lines[idx]!.amount,
-  }));
+  const lines: BoqQuoteLine[] = boq.lineItems
+    .map((i, idx) => ({
+      description: i.size ? `${i.description} (${i.size})` : i.description,
+      unit: i.unit,
+      quantity: quote.lines[idx]!.quantity,
+      unitPrice: quote.lines[idx]!.unitPrice,
+      lineTotal: quote.lines[idx]!.amount,
+    }))
+    // As on the printed form: a row never filled in is not an item.
+    .filter((l) => l.description.trim() !== "" || l.lineTotal !== 0);
   if (quote.fee > 0) {
     lines.push({
-      description: `ค่าดำเนินการ ${round2(FEE_RATE * 100)}%`,
-      unit: null,
+      description: "ค่าดำเนินการ",
+      unit: "งาน",
       quantity: 1,
       unitPrice: quote.fee,
       lineTotal: quote.fee,

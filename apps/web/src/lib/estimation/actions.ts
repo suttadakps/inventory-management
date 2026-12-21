@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 
 import { requireUser } from "@/lib/auth/session";
 import { canManageBoq } from "@/lib/boq/permissions";
+import { syncProjectValue } from "@/lib/boq/project-value";
 import { getProjectForUser } from "@/lib/projects/repository";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/serviceRole";
 import { extractBoqFromDocument as extractWithClaude } from "./claude";
@@ -111,6 +112,7 @@ export async function commitExtractionAction(
     lines,
     user.id
   );
+  await syncProjectValue(projectId);
   revalidatePath(`/projects/${projectId}/boq`);
   return { ok: true, boqId };
 }
