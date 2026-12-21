@@ -129,7 +129,7 @@ export function QuotationForm({ quotation }: { quotation: QuotationDetailDto }) 
               value={discountType}
               onChange={(e) => setDiscountType(e.target.value as DiscountType)}
             >
-              <option value="amount">Fixed amount (₹)</option>
+              <option value="amount">Fixed amount (฿)</option>
               <option value="percent">Percentage (%)</option>
             </Select>
           </div>
