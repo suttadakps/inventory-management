@@ -139,7 +139,9 @@ export default async function ProjectBoqListPage({
                     {formatBaht(b.totals.sellingTotal, true)}
                   </td>
                   <td className="px-6 py-4 text-right align-top tabular-nums text-text-primary">
-                    {formatPct(b.totals.marginPct)}
+                    {b.totals.costTotal > 0
+                      ? formatPct(b.totals.marginPct)
+                      : "–"}
                   </td>
                   <td className="px-6 py-4 align-top">
                     <div className="flex items-center justify-end gap-3">

@@ -45,12 +45,12 @@ async function authorizeEdit(
   return ctx;
 }
 
+/** Where a BOQ list lives: under its project, or /boq for standalone ones. */
+const boqListPath = (projectId: string | null): string =>
+  projectId ? `/projects/${projectId}/boq` : "/boq";
+
 function revalidateBoq(ctx: { projectId: string | null; boqId: string }) {
-  if (ctx.projectId) {
-    revalidatePath(`/projects/${ctx.projectId}/boq/${ctx.boqId}`);
-  } else {
-    revalidatePath(`/boq/${ctx.boqId}`);
-  }
+  revalidatePath(`${boqListPath(ctx.projectId)}/${ctx.boqId}`);
 }
 
 // ---- Lifecycle (managers) ---------------------------------------------------
@@ -90,13 +90,9 @@ async function copyAndRedirect(
     throw new Error("Not authorized for this project.");
 
   const id = await repo.copyBoq(boqId, user.id, suffix);
-  // Standalone BOQ (no project) lives under /boq, not under a project.
-  if (!ctx.projectId) {
-    revalidatePath("/boq");
-    redirect(`/boq/${id}`);
-  }
-  revalidatePath(`/projects/${ctx.projectId}/boq`);
-  redirect(`/projects/${ctx.projectId}/boq/${id}`);
+  const listPath = boqListPath(ctx.projectId);
+  revalidatePath(listPath);
+  redirect(`${listPath}/${id}`);
 }
 
 export async function duplicateBoqAction(formData: FormData): Promise<void> {
@@ -124,14 +120,15 @@ async function transition(
   if (!(await ensureProjectScope(user, ctx.projectId)))
     throw new Error("Not authorized for this project.");
 
+  const listPath = boqListPath(ctx.projectId);
   if (to === "archived") {
     await repo.softDeleteBoq(boqId, user.id);
-    revalidatePath(`/projects/${ctx.projectId}/boq`);
-    redirect(`/projects/${ctx.projectId}/boq`);
+    revalidatePath(listPath);
+    redirect(listPath);
   }
   await repo.setBoqStatus(boqId, to, user.id);
   revalidateBoq({ projectId: ctx.projectId, boqId });
-  redirect(`/projects/${ctx.projectId}/boq/${boqId}`);
+  redirect(`${listPath}/${boqId}`);
 }
 
 export async function submitBoqAction(formData: FormData): Promise<void> {

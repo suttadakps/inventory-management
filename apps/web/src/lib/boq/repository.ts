@@ -2,7 +2,7 @@ import { Prisma, type BoqStatus } from "@artiverges/database";
 import { prisma } from "@/lib/db";
 import { assertCanSeeMoney, type CurrentUser } from "@/lib/auth/session";
 import { sumTotals, type BoqTotals, type ItemCosts } from "./calc";
-import { computeQuote, priceFromCost } from "./quote-math";
+import { computeQuote, priceFromCost, summariseCost } from "./quote-math";
 import { quotePartyFromProject } from "./client-defaults";
 import { visibleStatusesFor } from "./permissions";
 import { canViewAllProjects } from "@/lib/projects/permissions";
@@ -90,6 +90,14 @@ const treeInclude = {
 type BoqTreeRow = Prisma.BoqGetPayload<{ include: typeof treeInclude }>;
 type ItemRow = BoqTreeRow["sections"][number]["categories"][number]["items"][number];
 
+/** The old section tree plus the flat lines the current editor works on. */
+const contentInclude = {
+  ...treeInclude,
+  lineItems: { orderBy: { sortOrder: "asc" } },
+} satisfies Prisma.BoqInclude;
+
+type BoqContentRow = Prisma.BoqGetPayload<{ include: typeof contentInclude }>;
+
 const num = (d: Prisma.Decimal): number => d.toNumber();
 
 function itemToDto(i: ItemRow): BoqItemDto {
@@ -112,20 +120,48 @@ function itemToDto(i: ItemRow): BoqItemDto {
   };
 }
 
+const itemCosts = (i: ItemRow): ItemCosts => ({
+  quantity: num(i.quantity),
+  materialCost: num(i.materialCost),
+  laborCost: num(i.laborCost),
+  equipmentCost: num(i.equipmentCost),
+  overhead: num(i.overhead),
+  sellingPrice: num(i.sellingPrice),
+});
+
 function flattenCosts(row: BoqTreeRow): ItemCosts[] {
-  const out: ItemCosts[] = [];
-  for (const s of row.sections)
-    for (const c of s.categories)
-      for (const i of c.items)
-        out.push({
-          quantity: num(i.quantity),
-          materialCost: num(i.materialCost),
-          laborCost: num(i.laborCost),
-          equipmentCost: num(i.equipmentCost),
-          overhead: num(i.overhead),
-          sellingPrice: num(i.sellingPrice),
-        });
-  return out;
+  return row.sections.flatMap((s) =>
+    s.categories.flatMap((c) => c.items.map(itemCosts))
+  );
+}
+
+/**
+ * A BOQ's totals for the project list, at the prices typed in (before the 3%
+ * cover, ค่าดำเนินการ and VAT).
+ *
+ * Flat lines win when there are any, since they are what opening the BOQ
+ * shows. Their cost and profit are the editor's own ต้นทุนและกำไร figures, so
+ * a line with no cost yet does not read as all profit.
+ */
+function listTotals(row: BoqContentRow): BoqTotals {
+  if (row.lineItems.length === 0) return sumTotals(flattenCosts(row));
+  const costs = summariseCost(
+    row.lineItems.map((i) => ({
+      quantity: num(i.quantity),
+      materialCost: num(i.materialCost),
+      laborCost: num(i.laborCost),
+      profitPct: i.profitPct?.toNumber() ?? null,
+      unitPrice: num(i.sellingPrice),
+    }))
+  );
+  return {
+    ...sumTotals(row.lineItems.map(itemCosts)),
+    materialTotal: costs.material,
+    laborTotal: costs.labor,
+    costTotal: costs.cost,
+    grossProfit: costs.profit,
+    marginPct: costs.marginPct,
+  };
 }
 
 // ---- Access scoping ---------------------------------------------------------
@@ -188,7 +224,7 @@ export async function listBoqsForProject(
 
   const rows = await prisma.boq.findMany({
     where: { projectId, deletedAt: null },
-    include: treeInclude,
+    include: contentInclude,
     orderBy: { version: "desc" },
   });
 
@@ -206,7 +242,7 @@ export async function listBoqsForProject(
     status: b.status,
     title: b.title,
     updatedAt: b.updatedAt.toISOString(),
-    totals: sumTotals(flattenCosts(b)),
+    totals: listTotals(b),
     isLatest: b.version === latestVersion && b.status !== "archived",
   }));
 
@@ -414,7 +450,7 @@ export async function copyBoq(
 ): Promise<string> {
   const source = await prisma.boq.findUnique({
     where: { id: sourceBoqId },
-    include: { ...treeInclude, lineItems: { orderBy: { sortOrder: "asc" } } },
+    include: contentInclude,
   });
   if (!source) throw new Error("Source BOQ not found.");
 
