@@ -29,6 +29,7 @@ import {
   summariseCost,
   type CostSummary,
 } from "@/lib/boq/quote-math";
+import { parseQuoteLang, type QuoteLang } from "@/lib/boq/quote-lang";
 
 const cellInput =
   "w-full rounded-md border border-[#e2ddd0] bg-[#f6f3ec] px-3 py-2 text-body-sm text-text-primary focus:border-primary-600 focus:bg-white focus:outline-none";
@@ -142,6 +143,9 @@ export function BoqFlatEditor({
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
+
+  // Language of the exported quotation; the editor itself stays as it is.
+  const [printLang, setPrintLang] = useState<QuoteLang>("th");
 
   const [title, setTitle] = useState(doc.title ?? "");
   const [site, setSite] = useState(doc.site ?? "");
@@ -397,13 +401,24 @@ export function BoqFlatEditor({
             />
           </label>
         </div>
-        <Link
-          href={printHref}
-          target="_blank"
-          className="inline-flex h-10 items-center justify-center rounded-md bg-primary-700 px-4 text-body-sm font-medium text-white transition-colors hover:bg-primary-600"
-        >
-          Export PDF
-        </Link>
+        <div className="flex items-center gap-2">
+          <select
+            value={printLang}
+            onChange={(e) => setPrintLang(parseQuoteLang(e.target.value))}
+            aria-label="ภาษาของใบเสนอราคา"
+            className="h-10 rounded-md border border-[#e2ddd0] bg-white px-3 text-body-sm text-text-primary focus:border-primary-600 focus:outline-none"
+          >
+            <option value="th">ไทย</option>
+            <option value="en">English</option>
+          </select>
+          <Link
+            href={`${printHref}?lang=${printLang}`}
+            target="_blank"
+            className="inline-flex h-10 items-center justify-center rounded-md bg-primary-700 px-4 text-body-sm font-medium text-white transition-colors hover:bg-primary-600"
+          >
+            Export PDF
+          </Link>
+        </div>
       </div>
 
       {/* กำไร % for the whole BOQ */}

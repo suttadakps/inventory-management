@@ -1,34 +1,18 @@
 import Image from "next/image";
+import Link from "next/link";
 
-import type { BoqFlatDoc, BoqMilestone } from "@/lib/boq/repository";
-import { bahtText } from "@/lib/wht/bahtText";
+import type { BoqFlatDoc } from "@/lib/boq/repository";
 import type { CompanyProfile } from "@/lib/company";
 import { PrintButton } from "@/components/boq/PrintButton";
 import { computeQuote, round2 } from "@/lib/boq/quote-math";
-
-/** The schedule the template proposes when the BOQ names none of its own. */
-const DEFAULT_SCHEDULE: BoqMilestone[] = [
-  {
-    label: "งวดที่ 1",
-    percent: 40,
-    note: "ชำระก่อนเริ่มงาน เพื่อจัดซื้อวัสดุหลักและเตรียมทีมงานเข้าดำเนินการ",
-  },
-  {
-    label: "งวดที่ 2",
-    percent: 30,
-    note: "ชำระเมื่อส่งมอบงานแล้วเสร็จ 60% และตรวจรับงานเรียบร้อย",
-  },
-  {
-    label: "งวดที่ 3",
-    percent: 20,
-    note: "ชำระเมื่อส่งมอบงานแล้วเสร็จ 80% และตรวจรับงานเรียบร้อย",
-  },
-  {
-    label: "งวดที่ 4",
-    percent: 10,
-    note: "ชำระเมื่อส่งมอบงานแล้วเสร็จ 100% และตรวจรับงานเรียบร้อย",
-  },
-];
+import {
+  amountInWords,
+  defaultSchedule,
+  milestoneLabel,
+  quoteLabels,
+  signatoryTitle,
+  type QuoteLang,
+} from "@/lib/boq/quote-lang";
 
 const INK = "#0b5394";
 const RULE = "#c2cedd";
@@ -50,6 +34,38 @@ const docDateDigits = (d: Date) =>
 
 const slashDate = (d: Date) =>
   `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
+
+/** Month named in English, where 8/12/2026 can be read as August. */
+const namedDateEn = (d: Date) =>
+  d.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+/** ไทย / English, on screen only. */
+function LangSwitch({ lang }: { lang: QuoteLang }) {
+  const item = (value: QuoteLang, label: string) => (
+    <Link
+      href={`?lang=${value}`}
+      replace
+      aria-current={lang === value ? "true" : undefined}
+      className={`inline-flex h-9 items-center px-3 text-body-sm font-medium ${
+        lang === value
+          ? "bg-primary-600 text-white"
+          : "bg-white text-text-primary hover:bg-[#faf8f3]"
+      }`}
+    >
+      {label}
+    </Link>
+  );
+  return (
+    <div className="flex overflow-hidden rounded-sm border border-[#e2ddd0]">
+      {item("th", "ไทย")}
+      {item("en", "English")}
+    </div>
+  );
+}
 
 /** A labelled value on a hairline rule. */
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
@@ -86,13 +102,21 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 export function BoqPrintDocument({
   doc,
   company,
+  lang = "th",
 }: {
   doc: BoqFlatDoc;
   company: CompanyProfile;
+  lang?: QuoteLang;
 }) {
+  const t = quoteLabels(lang);
+  const en = lang === "en";
+  // The Thai record is the fallback: a blank letterhead is the worse failure.
+  const companyName = (en && company.nameEn) || company.nameTh;
+  const companyAddress =
+    en && company.addressEn.length > 0 ? company.addressEn : company.addressTh;
   const issued = doc.docDate ? new Date(doc.docDate) : new Date();
   const client = doc.clientName ?? "";
-  const schedule = doc.milestones.length > 0 ? doc.milestones : DEFAULT_SCHEDULE;
+  const schedule = doc.milestones.length > 0 ? doc.milestones : defaultSchedule(lang);
 
   // When the 3% is being covered, the client sees it folded into each line
   // price rather than added at the bottom — so quote the effective prices.
@@ -150,8 +174,9 @@ export function BoqPrintDocument({
       `}</style>
 
       <div className="quo-shell">
-        <div className="quo-sheet">
-          <div className="mb-3 flex justify-end print:hidden">
+        <div className="quo-sheet" lang={lang}>
+          <div className="mb-3 flex justify-end gap-2 print:hidden">
+            <LangSwitch lang={lang} />
             <PrintButton />
           </div>
 
@@ -176,10 +201,10 @@ export function BoqPrintDocument({
                 className="text-[10.5pt] font-bold leading-tight"
                 style={{ color: INK }}
               >
-                {company.nameTh}
+                {companyName}
               </div>
               <div>{company.taxId}</div>
-              {company.addressTh.map((line) => (
+              {companyAddress.map((line) => (
                 <div key={line}>{line}</div>
               ))}
               <div>
@@ -194,14 +219,16 @@ export function BoqPrintDocument({
               className="text-[17pt] font-bold leading-tight"
               style={{ color: INK }}
             >
-              ใบเสนอราคา
+              {t.title}
             </h1>
-            <div
-              className="mt-0.5 text-[8.5pt] font-semibold uppercase tracking-[0.3em]"
-              style={{ color: MUTED }}
-            >
-              Quotation
-            </div>
+            {t.titleSub && (
+              <div
+                className="mt-0.5 text-[8.5pt] font-semibold uppercase tracking-[0.3em]"
+                style={{ color: MUTED }}
+              >
+                {t.titleSub}
+              </div>
+            )}
           </div>
 
           {/* Parties */}
@@ -209,11 +236,11 @@ export function BoqPrintDocument({
             className="grid grid-cols-[minmax(0,1fr)_60mm] gap-x-7 gap-y-1.5 rounded border px-3.5 py-2.5"
             style={{ borderColor: RULE }}
           >
-            <Field label="ชื่อลูกค้า" value={client || " "} />
-            <Field label="เลขที่" value={doc.docNo ?? doc.nextDocNo} />
-            <Field label="ที่อยู่" value={doc.clientAddress ?? " "} />
-            <Field label="วันที่" value={docDateDigits(issued)} />
-            <Field label="เลขประจำตัวผู้เสียภาษี" value={doc.clientTaxId ?? " "} />
+            <Field label={t.client} value={client || " "} />
+            <Field label={t.docNo} value={doc.docNo ?? doc.nextDocNo} />
+            <Field label={t.address} value={doc.clientAddress ?? " "} />
+            <Field label={t.date} value={en ? namedDateEn(issued) : docDateDigits(issued)} />
+            <Field label={t.taxId} value={doc.clientTaxId ?? " "} />
             <div className="flex min-w-0 items-center gap-3 whitespace-nowrap text-[8.5pt]">
               <span className="flex items-center gap-1.5">
                 <span
@@ -222,14 +249,14 @@ export function BoqPrintDocument({
                 >
                   ✕
                 </span>
-                สำนักงานใหญ่
+                {t.headOffice}
               </span>
               <span className="flex items-center gap-1.5">
                 <span
                   className="h-[10px] w-[10px] border"
                   style={{ borderColor: RULE }}
                 />
-                สาขาที่
+                {t.branch}
               </span>
             </div>
           </section>
@@ -242,13 +269,13 @@ export function BoqPrintDocument({
                 className="border-y-2 text-[8.5pt] font-semibold"
                 style={{ borderColor: INK, color: INK }}
               >
-                <th className="w-[11mm] px-1.5 py-1.5 text-center">ลำดับ</th>
-                <th className="w-[24mm] px-1.5 py-1.5 text-left">รหัสรายการ</th>
-                <th className="px-2.5 py-1.5 text-left">รายละเอียด</th>
-                <th className="w-[15mm] px-1.5 py-1.5 text-right">จำนวน</th>
-                <th className="w-[15mm] px-1.5 py-1.5 text-center">หน่วย</th>
-                <th className="w-[24mm] px-1.5 py-1.5 text-right">ราคา/หน่วย</th>
-                <th className="w-[26mm] px-2.5 py-1.5 text-right">จำนวนเงิน</th>
+                <th className="w-[11mm] px-1.5 py-1.5 text-center">{t.no}</th>
+                <th className="w-[24mm] px-1.5 py-1.5 text-left">{t.itemCode}</th>
+                <th className="px-2.5 py-1.5 text-left">{t.description}</th>
+                <th className="w-[15mm] px-1.5 py-1.5 text-right">{t.quantity}</th>
+                <th className="w-[15mm] px-1.5 py-1.5 text-center">{t.unit}</th>
+                <th className="w-[24mm] px-1.5 py-1.5 text-right">{t.unitPrice}</th>
+                <th className="w-[26mm] px-2.5 py-1.5 text-right">{t.amount}</th>
               </tr>
             </thead>
             <tbody>
@@ -297,45 +324,45 @@ export function BoqPrintDocument({
               style={{ borderColor: RULE }}
             >
               <div className="text-[8pt]" style={{ color: MUTED }}>
-                ตัวอักษร
+                {t.inWords}
               </div>
               <div
                 className="mt-1 text-[10pt] font-semibold"
                 style={{ color: INK }}
               >
-                {bahtText(quote.grandTotal)}
+                {amountInWords(quote.grandTotal, lang)}
               </div>
             </div>
 
             <table className="w-full border-collapse text-[9pt]">
               <tbody>
                 <TotalRow
-                  label="รวมก่อน VAT"
-                  sub="SUBTOTAL"
+                  label={t.subtotal}
+                  sub={t.subtotalSub}
                   value={money(quote.subtotal)}
                 />
                 {doc.feeEnabled && (
                   <TotalRow
-                    label="ค่าดำเนินการ"
-                    sub="OPERATION FEE"
+                    label={t.fee}
+                    sub={t.feeSub}
                     rate="10%"
                     value={money(quote.fee)}
                   />
                 )}
                 <TotalRow
-                  label="ภาษีมูลค่าเพิ่ม"
-                  sub="VAT"
+                  label={t.vat}
+                  sub={t.vatSub}
                   rate={doc.vatEnabled ? "7%" : "—"}
                   value={money(quote.vat)}
                 />
                 <tr className="border-t-2" style={{ borderColor: INK }}>
                   <td className="px-2.5 pt-2 font-bold" style={{ color: INK }}>
-                    ยอดเงินสุทธิ
+                    {t.grandTotal}
                     <span
                       className="ml-1.5 text-[7.5pt] font-normal"
                       style={{ color: MUTED }}
                     >
-                      GRAND TOTAL
+                      {t.grandTotalSub}
                     </span>
                   </td>
                   <td className="px-1 pt-2" />
@@ -353,7 +380,7 @@ export function BoqPrintDocument({
           {/* Payment channel */}
           <div className="no-split mt-4 text-[8.5pt]">
             <div className="font-semibold" style={{ color: INK }}>
-              ช่องทางชำระ
+              {t.paymentChannel}
             </div>
             <div className="tabular-nums">{company.bankLine}</div>
           </div>
@@ -364,13 +391,15 @@ export function BoqPrintDocument({
               className="text-[8.5pt] font-semibold"
               style={{ color: INK }}
             >
-              งวดการชำระ
+              {t.schedule}
             </div>
             <table className="mt-1 w-full border-collapse text-[8.5pt]">
               <tbody>
                 {schedule.map((s, i) => (
                   <tr key={i} className="border-b" style={{ borderColor: RULE }}>
-                    <td className="w-[20mm] py-1 pr-2">{s.label}</td>
+                    <td className="w-[20mm] py-1 pr-2">
+                      {milestoneLabel(s.label, lang)}
+                    </td>
                     <td className="w-[14mm] py-1 pr-2 text-right tabular-nums">
                       {s.percent}%
                     </td>
@@ -389,7 +418,7 @@ export function BoqPrintDocument({
           {doc.terms && doc.terms.trim() !== "" && (
             <div className="no-split mt-3 text-[8.5pt]">
               <div className="font-semibold" style={{ color: INK }}>
-                เงื่อนไขเพิ่มเติม
+                {t.terms}
               </div>
               <p className="whitespace-pre-line" style={{ color: MUTED }}>
                 {doc.terms}
@@ -400,20 +429,20 @@ export function BoqPrintDocument({
           {/* Sign-off */}
           <div className="no-split mt-6 grid grid-cols-2 gap-14 text-[8.5pt]">
             <div>
-              <div style={{ color: MUTED }}>APPROVED BY</div>
+              <div style={{ color: MUTED }}>{t.approvedBy}</div>
               <div className="h-[16mm]" />
               <div
                 className="border-t pt-1.5 text-center"
                 style={{ borderColor: RULE }}
               >
-                <div style={{ color: MUTED }}>ผู้ว่าจ้าง</div>
+                <div style={{ color: MUTED }}>{t.customer}</div>
                 <div className="mt-1" style={{ color: MUTED }}>
-                  วันที่ ............................
+                  {t.date} ............................
                 </div>
               </div>
             </div>
             <div>
-              <div style={{ color: MUTED }}>ในนาม {company.nameTh}</div>
+              <div style={{ color: MUTED }}>{t.onBehalfOf} {companyName}</div>
               <div className="flex h-[16mm] items-end justify-center overflow-hidden">
                 <Image
                   src={company.signatureUrl}
@@ -432,10 +461,10 @@ export function BoqPrintDocument({
                   ( {doc.proposerName || company.authorisedName} )
                 </div>
                 <div className="mt-0.5" style={{ color: MUTED }}>
-                  {company.authorisedTitle}
+                  {signatoryTitle(company.authorisedTitle, lang)}
                 </div>
                 <div className="mt-1" style={{ color: MUTED }}>
-                  วันที่ {slashDate(issued)}
+                  {t.date} {en ? namedDateEn(issued) : slashDate(issued)}
                 </div>
               </div>
             </div>
