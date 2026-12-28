@@ -162,7 +162,9 @@ export default async function ProjectDetailPage({
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {/* Each step keeps a card wide enough for an eight-digit amount; six in
+            a row only fit beside the sidebar on a very wide screen. */}
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 min-[1680px]:grid-cols-6">
           <MetricCard label="มูลค่างาน" value={formatBaht(value, true)} />
           <MetricCard
             label="รับแล้ว"
