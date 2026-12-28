@@ -5,7 +5,7 @@
   "description": "ARTIVERGES NEXT — web application",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "rm -rf .next/cache && next build && node scripts/check-client-manifests.mjs",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit"
