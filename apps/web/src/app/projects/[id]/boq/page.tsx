@@ -177,6 +177,25 @@ export default async function ProjectBoqListPage({
                 </tr>
               ))}
             </tbody>
+            {data.approved.count > 0 && (
+              <tfoot className="border-t border-[#e2ddd0] bg-[#faf8f3]">
+                <tr>
+                  <td colSpan={3} className="px-6 py-4">
+                    <span className="font-semibold text-text-primary">
+                      มูลค่างานรวม
+                    </span>
+                    <span className="ml-2 text-caption text-text-secondary">
+                      BOQ ที่อนุมัติแล้ว {data.approved.count} ใบ
+                      รวมค่าดำเนินการและ VAT ของแต่ละใบ
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 text-right font-bold tabular-nums text-text-primary">
+                    {formatBaht(data.approved.grandTotal, true)}
+                  </td>
+                  <td colSpan={2} />
+                </tr>
+              </tfoot>
+            )}
           </table>
         </ContentCard>
       )}

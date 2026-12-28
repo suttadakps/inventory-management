@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { assertCanSeeMoney, type CurrentUser } from "@/lib/auth/session";
 import { sumTotals, type BoqTotals, type ItemCosts } from "./calc";
 import { computeQuote, priceFromCost, summariseCost } from "./quote-math";
+import { sumGrandTotals } from "./quoted-boq";
 import { quotePartyFromProject } from "./client-defaults";
 import { visibleStatusesFor } from "./permissions";
 import { canViewAllProjects } from "@/lib/projects/permissions";
@@ -206,6 +207,8 @@ function canViewStatus(user: CurrentUser, status: BoqStatus): boolean {
 export type ProjectBoqList = {
   project: { id: string; code: string; name: string; clientName: string };
   boqs: BoqSummaryDto[];
+  /** What the approved BOQs come to together: the project's มูลค่างาน. */
+  approved: { count: number; grandTotal: number };
 };
 
 export async function listBoqsForProject(
@@ -229,6 +232,8 @@ export async function listBoqsForProject(
   });
 
   const visible = rows.filter((b) => canViewStatus(user, b.status));
+
+  const approved = visible.filter((b) => b.status === "approved");
 
   // Latest = highest version among non-archived BOQs.
   const latestVersion = Math.max(
@@ -254,6 +259,10 @@ export async function listBoqsForProject(
       clientName: project.client.name,
     },
     boqs,
+    approved: {
+      count: approved.length,
+      grandTotal: sumGrandTotals(approved),
+    },
   };
 }
 

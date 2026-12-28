@@ -1,11 +1,10 @@
 import { prisma } from "@/lib/db";
-import { computeQuote } from "./quote-math";
-import { pickQuotedBoq } from "./quoted-boq";
+import { pickQuotedBoqs, sumGrandTotals } from "./quoted-boq";
 
 /**
- * Makes a project's มูลค่างาน the ยอดเงินสุทธิ of its BOQ.
+ * Makes a project's มูลค่างาน the ยอดเงินสุทธิ of its approved BOQs together.
  *
- * A BOQ that adds up to nothing yet leaves the figure alone, so starting one
+ * A total that adds up to nothing yet leaves the figure alone, so starting one
  * does not wipe a value typed on the project.
  */
 export async function syncProjectValue(projectId: string | null): Promise<void> {
@@ -27,16 +26,7 @@ export async function syncProjectValue(projectId: string | null): Promise<void> 
         lineItems: { select: { quantity: true, sellingPrice: true } },
       },
     });
-    const boq = pickQuotedBoq(boqs);
-    if (!boq) return;
-
-    const { grandTotal } = computeQuote(
-      boq.lineItems.map((i) => ({
-        quantity: i.quantity.toNumber(),
-        unitPrice: i.sellingPrice.toNumber(),
-      })),
-      boq
-    );
+    const grandTotal = sumGrandTotals(pickQuotedBoqs(boqs));
     if (grandTotal <= 0) return;
 
     await tx.project.update({
