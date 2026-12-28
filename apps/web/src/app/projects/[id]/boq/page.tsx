@@ -11,6 +11,7 @@ import {
   newVersionBoqAction,
 } from "@/lib/boq/actions";
 import { BoqStatusBadge } from "@/components/boq/BoqStatusBadge";
+import { CopyBoqButton } from "@/components/boq/CopyBoqButton";
 import { ContentCard } from "@/components/ui/ContentCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Input } from "@/components/ui/Input";
@@ -153,24 +154,22 @@ export default async function ProjectBoqListPage({
                       </Link>
                       {canManage && (
                         <>
-                          <form action={duplicateBoqAction}>
-                            <input type="hidden" name="boqId" value={b.id} />
-                            <button
-                              type="submit"
-                              className="text-body-sm text-text-secondary hover:underline"
-                            >
-                              ทำสำเนา
-                            </button>
-                          </form>
-                          <form action={newVersionBoqAction}>
-                            <input type="hidden" name="boqId" value={b.id} />
-                            <button
-                              type="submit"
-                              className="text-body-sm text-text-secondary hover:underline"
-                            >
-                              เวอร์ชันใหม่
-                            </button>
-                          </form>
+                          <CopyBoqButton
+                            action={duplicateBoqAction}
+                            boqId={b.id}
+                            itemCount={b.totals.itemCount}
+                            className="text-body-sm text-text-secondary hover:underline"
+                          >
+                            ทำสำเนา
+                          </CopyBoqButton>
+                          <CopyBoqButton
+                            action={newVersionBoqAction}
+                            boqId={b.id}
+                            itemCount={b.totals.itemCount}
+                            className="text-body-sm text-text-secondary hover:underline"
+                          >
+                            เวอร์ชันใหม่
+                          </CopyBoqButton>
                         </>
                       )}
                     </div>

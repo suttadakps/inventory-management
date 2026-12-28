@@ -18,6 +18,7 @@ import {
   duplicateBoqAction,
 } from "@/lib/boq/actions";
 import { BoqStatusBadge } from "@/components/boq/BoqStatusBadge";
+import { CopyBoqButton } from "@/components/boq/CopyBoqButton";
 import { BoqFlatEditorLazy } from "@/components/boq/BoqFlatEditorLazy";
 
 export const metadata: Metadata = { title: "BOQ · ARTIVERGES NEXT" };
@@ -122,11 +123,14 @@ export default async function StandaloneBoqDetailPage({
                 />
               )}
             {canManage && (
-              <WorkflowButton
+              <CopyBoqButton
                 action={duplicateBoqAction}
                 boqId={boqId}
-                label="ทำสำเนา"
-              />
+                itemCount={doc.lines.length}
+                className="inline-flex h-9 items-center rounded-md border border-[#e2ddd0] bg-white px-3 text-body-sm font-medium text-text-primary hover:bg-[#faf8f3]"
+              >
+                ทำสำเนา
+              </CopyBoqButton>
             )}
             {canManage && doc.status !== "archived" && (
               <WorkflowButton

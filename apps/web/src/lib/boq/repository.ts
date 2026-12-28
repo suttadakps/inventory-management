@@ -1093,6 +1093,8 @@ export type BoqGlobalRow = {
   version: number;
   updatedAt: string;
   grandTotal: number;
+  /** Lines on the BOQ; 0 means a copy of it would be empty. */
+  itemCount: number;
   project: { id: string; name: string; code: string; clientName: string } | null;
 };
 
@@ -1156,6 +1158,7 @@ export async function listAllBoqs(user: CurrentUser): Promise<BoqGlobalRow[]> {
         version: b.version,
         updatedAt: b.updatedAt.toISOString(),
         grandTotal,
+        itemCount: b.lineItems.length,
         project: b.project
           ? {
               id: b.project.id,

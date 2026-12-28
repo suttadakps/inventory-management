@@ -7,6 +7,7 @@ import { canManageBoq } from "@/lib/boq/permissions";
 import { listProjects } from "@/lib/projects/repository";
 import { createBoqAction, duplicateBoqAction } from "@/lib/boq/actions";
 import { BoqStatusBadge } from "@/components/boq/BoqStatusBadge";
+import { CopyBoqButton } from "@/components/boq/CopyBoqButton";
 import { ContentCard } from "@/components/ui/ContentCard";
 import { Select } from "@/components/ui/Select";
 import { Input } from "@/components/ui/Input";
@@ -166,15 +167,14 @@ export default async function BoqIndexPage() {
                   </td>
                   {canManage && (
                     <td className="px-6 py-4 text-right align-top">
-                      <form action={duplicateBoqAction}>
-                        <input type="hidden" name="boqId" value={b.id} />
-                        <button
-                          type="submit"
-                          className="whitespace-nowrap text-body-sm text-text-secondary hover:underline"
-                        >
-                          ทำสำเนา
-                        </button>
-                      </form>
+                      <CopyBoqButton
+                        action={duplicateBoqAction}
+                        boqId={b.id}
+                        itemCount={b.itemCount}
+                        className="whitespace-nowrap text-body-sm text-text-secondary hover:underline"
+                      >
+                        ทำสำเนา
+                      </CopyBoqButton>
                     </td>
                   )}
                 </tr>
