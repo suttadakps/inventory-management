@@ -74,6 +74,20 @@ model Company {
   @@map("companies")
 }
 
+/// A bank account a quotation can name instead of the company's own.
+model PaymentAccount {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  label       String
+  bankName    String   @map("bank_name")
+  accountNo   String   @map("account_no")
+  accountName String   @map("account_name")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("payment_accounts")
+}
+
 model Client {
   id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name           String

@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { BoqFlatDoc } from "@/lib/boq/repository";
 import { DEFAULT_SCHEDULE } from "@/lib/boq/payment-schedule";
 import type { CompanyProfile } from "@/lib/company";
+import type { PaymentOption } from "@/lib/payment-accounts";
 import { PrintButton } from "@/components/boq/PrintButton";
 import { computeQuote, round2 } from "@/lib/boq/quote-math";
 import {
@@ -107,13 +108,22 @@ export function BoqPrintDocument({
   doc,
   company,
   lang = "th",
+  payments,
+  payKey,
 }: {
   doc: BoqFlatDoc;
   company: CompanyProfile;
   lang?: QuoteLang;
+  /** Accounts to choose from, the company's own first. */
+  payments: [PaymentOption, ...PaymentOption[]];
+  /** The one picked; anything unknown falls back to the company's. */
+  payKey?: string;
 }) {
   const t = quoteLabels(lang);
   const en = lang === "en";
+  const payment = payments.find((p) => p.key === payKey) ?? payments[0];
+  const hrefFor = (l: QuoteLang, pay: string) =>
+    `?${new URLSearchParams({ lang: l, pay })}`;
   // The Thai record is the fallback: a blank letterhead is the worse failure.
   const companyName = (en && company.nameEn) || company.nameTh;
   const companyAddress =
@@ -319,8 +329,27 @@ export function BoqPrintDocument({
       `}</style>
 
       <div className="quo-shell">
-        <div className="mx-auto mb-3 flex max-w-[210mm] justify-end gap-2 print:hidden">
-          <LangSwitch lang={lang} />
+        <div className="mx-auto mb-3 flex max-w-[210mm] flex-wrap justify-end gap-2 print:hidden">
+          {payments.length > 1 && (
+            <Switch
+              label="ช่องทางชำระ"
+              options={payments.map((p) => ({
+                key: p.key,
+                label: p.label,
+                href: hrefFor(lang, p.key),
+                active: p.key === payment.key,
+              }))}
+            />
+          )}
+          <Switch
+            label="ภาษา"
+            options={(["th", "en"] as const).map((l) => ({
+              key: l,
+              label: l === "th" ? "ไทย" : "English",
+              href: hrefFor(l, payment.key),
+              active: l === lang,
+            }))}
+          />
           <PrintButton />
         </div>
 
@@ -507,7 +536,7 @@ export function BoqPrintDocument({
 
           <div className="no-split mt-[3mm]">
             <div>{t.paymentChannel}</div>
-            <div>{company.bankLine}</div>
+            <div>{payment.line}</div>
           </div>
 
           <div className="no-split mt-[3mm]">
@@ -578,27 +607,36 @@ function TwoLine({ text, sub }: { text: string; sub: string }) {
   );
 }
 
-/** ไทย / English, on screen only. */
-function LangSwitch({ lang }: { lang: QuoteLang }) {
-  const item = (value: QuoteLang, label: string) => (
-    <Link
-      href={`?lang=${value}`}
-      replace
-      aria-current={lang === value ? "true" : undefined}
-      className={`inline-flex h-9 items-center px-3 text-body-sm font-medium ${
-        lang === value
-          ? "bg-primary-600 text-white"
-          : "bg-white text-text-primary hover:bg-[#faf8f3]"
-      }`}
-    >
-      {label}
-    </Link>
-  );
+/** A choice about how the form prints, on screen only. */
+function Switch({
+  label,
+  options,
+}: {
+  label: string;
+  options: { key: string; label: string; href: string; active: boolean }[];
+}) {
   return (
-    <div className="flex overflow-hidden rounded-sm border border-[#e2ddd0]">
-      {item("th", "ไทย")}
-      {item("en", "English")}
-    </div>
+    <nav
+      aria-label={label}
+      className="flex overflow-hidden rounded-sm border border-[#e2ddd0]"
+    >
+      {options.map((o) => (
+        <Link
+          key={o.key}
+          href={o.href}
+          replace
+          scroll={false}
+          aria-current={o.active ? "true" : undefined}
+          className={`inline-flex h-9 items-center whitespace-nowrap px-3 text-body-sm font-medium ${
+            o.active
+              ? "bg-primary-600 text-white"
+              : "bg-white text-text-primary hover:bg-[#faf8f3]"
+          }`}
+        >
+          {o.label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
