@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { BoqFlatDoc } from "@/lib/boq/repository";
 import { DEFAULT_SCHEDULE } from "@/lib/boq/payment-schedule";
 import type { CompanyProfile } from "@/lib/company";
-import type { PaymentOption } from "@/lib/payment-accounts";
+import type { PaymentOptions } from "@/lib/payment-accounts";
 import { PrintButton } from "@/components/boq/PrintButton";
 import { computeQuote, round2 } from "@/lib/boq/quote-math";
 import {
@@ -115,7 +115,7 @@ export function BoqPrintDocument({
   company: CompanyProfile;
   lang?: QuoteLang;
   /** Accounts to choose from, the company's own first. */
-  payments: [PaymentOption, ...PaymentOption[]];
+  payments: PaymentOptions;
   /** The one picked; anything unknown falls back to the company's. */
   payKey?: string;
 }) {

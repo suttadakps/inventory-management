@@ -10,6 +10,7 @@ import {
 } from "@/lib/boq/permissions";
 import { getBoqFlat } from "@/lib/boq/repository";
 import { listPriceCatalogItems } from "@/lib/price-catalog/repository";
+import { getPaymentChoice } from "@/lib/payment-accounts";
 import {
   submitBoqAction,
   approveBoqAction,
@@ -70,6 +71,11 @@ export default async function StandaloneBoqDetailPage({
   }
 
   const priceCatalog = await listPriceCatalogItems();
+  const {
+    options: payments,
+    saved: savedPayment,
+    canChoose: canChoosePayment,
+  } = await getPaymentChoice(user.role, doc.paymentAccountId);
 
   const editable = isBoqEditable(user.role, doc.status);
   const canApprove = canApproveBoq(user.role);
@@ -150,6 +156,9 @@ export default async function StandaloneBoqDetailPage({
         editable={editable}
         printHref={`/billing/boq/${boqId}`}
         priceCatalog={priceCatalog}
+        payments={payments}
+        savedPaymentKey={savedPayment.key}
+        canChoosePayment={canChoosePayment}
       />
     </div>
   );

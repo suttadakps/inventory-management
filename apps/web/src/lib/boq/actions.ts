@@ -7,10 +7,12 @@ import { requireUser, type CurrentUser } from "@/lib/auth/session";
 import {
   canManageBoq,
   canApproveBoq,
+  canEditBoqContent,
   isBoqEditable,
 } from "./permissions";
 import { clampProfitPct } from "./quote-math";
 import { syncProjectValue } from "./project-value";
+import { COMPANY_PAYMENT_KEY } from "@/lib/payment-accounts";
 import * as repo from "./repository";
 import type { BoqContext } from "./repository";
 
@@ -441,6 +443,36 @@ export async function updateBoqHeaderAction(
     if ([vatEnabled, whtEnabled, feeEnabled].some((f) => f !== undefined)) {
       await syncProjectValue(ctx.projectId);
     }
+    revalidateBoq(ctx);
+    return ok;
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "Failed.");
+  }
+}
+
+/**
+ * Which account the quotation asks to be paid into. Allowed after approval too:
+ * it changes no price, and the account is often settled only when it is sent.
+ */
+export async function setBoqPaymentAction(
+  boqId: string,
+  key: string
+): Promise<BoqActionResult> {
+  try {
+    const user = await requireUser();
+    const ctx = await repo.getBoqContext(boqId);
+    if (!ctx) return fail("BOQ not found.");
+    if (
+      !canEditBoqContent(user.role) ||
+      !(await ensureProjectScope(user, ctx.projectId))
+    ) {
+      return fail("Not authorized.");
+    }
+    await repo.setBoqPaymentAccount(
+      boqId,
+      key === COMPANY_PAYMENT_KEY ? null : key,
+      user.id
+    );
     revalidateBoq(ctx);
     return ok;
   } catch (e) {

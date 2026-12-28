@@ -483,6 +483,7 @@ export async function copyBoq(
         feeEnabled: source.feeEnabled,
         paymentSchedule: source.paymentSchedule ?? undefined,
         profitPct: source.profitPct,
+        paymentAccountId: source.paymentAccountId,
         createdById: actorId,
         updatedById: actorId,
       },
@@ -825,6 +826,8 @@ export type BoqFlatDoc = {
   nextDocNo: string;
   /** กำไร % a newly costed line starts from. */
   profitPct: number | null;
+  /** Where the quotation asks to be paid; null is the company's account. */
+  paymentAccountId: string | null;
   project: { id: string; name: string; code: string; clientName: string } | null;
   /** Prices as typed into the editor, before any 3% gross-up. */
   lines: BoqFlatLine[];
@@ -922,6 +925,7 @@ export async function getBoqFlat(
     docNo: b.docNo,
     nextDocNo: await nextQuoteNo(b.docDate ?? new Date()),
     profitPct: b.profitPct?.toNumber() ?? null,
+    paymentAccountId: b.paymentAccountId,
     project: b.project
       ? {
           id: b.project.id,
@@ -1071,6 +1075,17 @@ export async function updateBoqHeader(
     data.docDate = patch.docDate ? new Date(patch.docDate) : null;
   }
   await prisma.boq.update({ where: { id: boqId }, data });
+}
+
+export async function setBoqPaymentAccount(
+  boqId: string,
+  paymentAccountId: string | null,
+  actorId: string
+): Promise<void> {
+  await prisma.boq.update({
+    where: { id: boqId },
+    data: { paymentAccountId, updatedById: actorId },
+  });
 }
 
 // ---- Global BOQ list (across all projects in the user's scope) ---------------

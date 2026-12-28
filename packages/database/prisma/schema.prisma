@@ -84,6 +84,7 @@ model PaymentAccount {
   sortOrder   Int      @default(0) @map("sort_order")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  boqs        Boq[]
 
   @@map("payment_accounts")
 }
@@ -329,6 +330,9 @@ model Boq {
   /// กำไร % a newly costed line starts from.
   profitPct       Decimal?        @map("profit_pct") @db.Decimal(6, 2)
   docDate         DateTime?       @map("doc_date") @db.Date
+  /// Where the quotation asks to be paid; null is the company's own account.
+  paymentAccountId String?        @map("payment_account_id") @db.Uuid
+  paymentAccount  PaymentAccount? @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
   extractions     BoqExtraction[]
   lineItems       BoqItem[]       @relation("BoqLineItems")
   sections        BoqSection[]

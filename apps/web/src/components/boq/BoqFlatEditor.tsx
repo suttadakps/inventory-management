@@ -17,7 +17,9 @@ import {
   deleteBoqLineAction,
   applyBoqProfitAction,
   updateBoqHeaderAction,
+  setBoqPaymentAction,
 } from "@/lib/boq/actions";
+import type { PaymentOptions } from "@/lib/payment-accounts";
 import { formatBaht } from "@/lib/format";
 import { Textarea } from "@/components/ui/Textarea";
 import { DecimalInput } from "@/components/ui/DecimalInput";
@@ -136,17 +138,38 @@ export function BoqFlatEditor({
   editable,
   printHref,
   priceCatalog,
+  payments,
+  savedPaymentKey,
+  canChoosePayment,
 }: {
   doc: BoqFlatDoc;
   editable: boolean;
   printHref: string;
   priceCatalog: PriceCatalogItem[];
+  /** Accounts the quotation can name, the company's own first. */
+  payments: PaymentOptions;
+  savedPaymentKey: string;
+  canChoosePayment: boolean;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
 
   // Language of the exported quotation; the editor itself stays as it is.
   const [printLang, setPrintLang] = useState<QuoteLang>("th");
+
+  const [payKey, setPayKey] = useState(savedPaymentKey);
+  const payment = payments.find((p) => p.key === payKey) ?? payments[0];
+  const choosePayment = (next: string) => {
+    const previous = payment.key;
+    setPayKey(next);
+    startTransition(async () => {
+      const res = await setBoqPaymentAction(doc.id, next);
+      if (!res.ok) {
+        setPayKey(previous);
+        window.alert(`บันทึกช่องทางชำระไม่สำเร็จ: ${res.error}`);
+      }
+    });
+  };
 
   const [title, setTitle] = useState(doc.title ?? "");
   const [site, setSite] = useState(doc.site ?? "");
@@ -409,7 +432,8 @@ export function BoqFlatEditor({
             <option value="en">English</option>
           </select>
           <Link
-            href={`${printHref}?lang=${printLang}`}
+            // Carries the account, so it is right even before the save lands.
+            href={`${printHref}?${new URLSearchParams({ lang: printLang, pay: payment.key })}`}
             target="_blank"
             className="inline-flex h-10 items-center justify-center rounded-md bg-primary-700 px-4 text-body-sm font-medium text-white transition-colors hover:bg-primary-600"
           >
@@ -769,6 +793,32 @@ export function BoqFlatEditor({
                 )}
               </div>
             )}
+          </div>
+
+          {/* The account the quotation asks to be paid into */}
+          <div className="rounded-lg border border-[#ece7db] bg-white p-5 shadow-1">
+            <label
+              htmlFor="payment"
+              className="mb-2 block text-body font-semibold text-text-primary"
+            >
+              ช่องทางชำระ
+            </label>
+            <select
+              id="payment"
+              value={payment.key}
+              disabled={!canChoosePayment}
+              onChange={(e) => choosePayment(e.target.value)}
+              className="h-10 w-full rounded-md border border-[#e2ddd0] bg-white px-3 text-body-sm text-text-primary focus:border-primary-600 focus:outline-none"
+            >
+              {payments.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+            <p className="mt-2 text-caption text-text-secondary">
+              {payment.line}
+            </p>
           </div>
 
           {/* Additional conditions (เงื่อนไขเพิ่มเติม) */}
