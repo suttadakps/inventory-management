@@ -28,6 +28,15 @@ export type BillingDocData = {
   vatRate: number;
 };
 
+/** What a bill sent ahead of payment carries that a receipt does not. */
+export type InvoiceDetails = {
+  quoteNo: string;
+  /** What the งวด is paid against. */
+  condition: string | null;
+  /** Account number, bank and account name. */
+  payTo: string;
+};
+
 const INK = "#0b5394";
 const RULE = "#c2cedd";
 const MUTED = "#5b6775";
@@ -73,7 +82,9 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 /**
- * The company's ใบเสร็จรับเงิน / ใบกำกับภาษี on a single A4 page.
+ * The company's ใบเสร็จรับเงิน / ใบกำกับภาษี on a single A4 page, or, given
+ * `invoice`, the ใบแจ้งหนี้ that asks for the money first. That one must never
+ * be headed ใบกำกับภาษี: the tax document is issued when the money arrives.
  *
  * Two constraints shape the layout. It must fit one page — the sheet is a
  * flex column of exactly the printable height, with the sign-off pushed to
@@ -85,9 +96,14 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 export function BillingDocument({
   data,
   company,
+  invoice,
+  toolbar,
 }: {
   data: BillingDocData;
   company: CompanyProfile;
+  invoice?: InvoiceDetails;
+  /** Screen-only controls beside the print button. */
+  toolbar?: React.ReactNode;
 }) {
   const issued = new Date(data.date);
   const rate = data.vatRate || 0;
@@ -148,7 +164,8 @@ export function BillingDocument({
 
       <div className="billing-shell">
         <div className="billing-sheet text-[9.5pt] leading-normal text-[#1f2933]">
-          <div className="mb-3 flex justify-end print:hidden">
+          <div className="mb-3 flex flex-wrap items-center justify-end gap-3 print:hidden">
+            {toolbar}
             <PrintButton />
           </div>
 
@@ -191,13 +208,13 @@ export function BillingDocument({
               className="text-[17pt] font-bold leading-tight"
               style={{ color: INK }}
             >
-              ใบเสร็จรับเงิน / ใบกำกับภาษี
+              {invoice ? "ใบแจ้งหนี้" : "ใบเสร็จรับเงิน / ใบกำกับภาษี"}
             </h1>
             <div
               className="mt-0.5 text-[8.5pt] font-semibold uppercase tracking-[0.3em]"
               style={{ color: MUTED }}
             >
-              Receipt / Tax Invoice
+              {invoice ? "Invoice" : "Receipt / Tax Invoice"}
             </div>
           </div>
 
@@ -257,7 +274,15 @@ export function BillingDocument({
                 <td className="px-1.5 py-1.5 text-center align-top">
                   P{String(Math.max(1, data.installment)).padStart(2, "0")}
                 </td>
-                <td className="px-2.5 py-1.5 align-top">{data.detail}</td>
+                <td className="px-2.5 py-1.5 align-top">
+                  {data.detail}
+                  {invoice && (
+                    <div className="text-[8pt]" style={{ color: MUTED }}>
+                      {invoice.condition && <div>{invoice.condition}</div>}
+                      <div>อ้างอิงใบเสนอราคาเลขที่ {invoice.quoteNo}</div>
+                    </div>
+                  )}
+                </td>
                 <td className="px-1.5 py-1.5 text-center align-top">1</td>
                 <td className="px-1.5 py-1.5 text-center align-top">LS.</td>
                 <td className="px-1.5 py-1.5 text-right align-top tabular-nums">
@@ -269,8 +294,9 @@ export function BillingDocument({
               </tr>
               {Array.from({ length: 3 }).map((_, i) => (
                 <tr key={i} className="border-b" style={{ borderColor: RULE }}>
-                  <td className="px-1.5 py-1.5">&nbsp;</td>
-                  <td /> <td /> <td /> <td /> <td /> <td />
+                  <td colSpan={7} className="px-1.5 py-1.5">
+                    &nbsp;
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -294,18 +320,40 @@ export function BillingDocument({
               >
                 {bahtText(gross)}
               </div>
+              {invoice && (
+                <>
+                  <div
+                    className="mt-3 text-[8pt] uppercase tracking-wide"
+                    style={{ color: MUTED }}
+                  >
+                    ชำระเงินเข้าบัญชี
+                  </div>
+                  <div className="mt-1 font-semibold" style={{ color: INK }}>
+                    {invoice.payTo}
+                  </div>
+                </>
+              )}
             </div>
 
             <table className="w-full border-collapse text-[9pt]">
               <tbody>
                 <TotalRow label="รวมเงิน" sub="TOTAL AMOUNT" value={money(net)} />
-                <TotalRow label="หัก เงินมัดจำ" sub="DEPOSIT" value="—" />
-                <TotalRow
-                  label="ค่าดำเนินการ"
-                  sub="OPERATION FEE"
-                  rate="10%"
-                  value="0.00"
-                />
+                {/* A งวด is a share of the whole quotation, fee included. */}
+                {!invoice && (
+                  <>
+                    <TotalRow
+                      label="หัก เงินมัดจำ"
+                      sub="DEPOSIT"
+                      value="—"
+                    />
+                    <TotalRow
+                      label="ค่าดำเนินการ"
+                      sub="OPERATION FEE"
+                      rate="10%"
+                      value="0.00"
+                    />
+                  </>
+                )}
                 <TotalRow
                   label="ภาษีมูลค่าเพิ่ม"
                   sub="VAT"
@@ -341,11 +389,19 @@ export function BillingDocument({
           {/* mt-auto pins this to the foot of the A4 preview on screen; in
               print the sheet has no fixed height, so the padding sets it. */}
           <div className="no-split mt-auto grid grid-cols-2 gap-14 pt-14 text-[9pt]">
-            <SignOff
-              heading="ผู้รับเงิน"
-              caption={`Date ${longDate(issued)}`}
-              company={company}
-            />
+            {invoice ? (
+              <SignOff
+                heading="ผู้รับใบแจ้งหนี้"
+                caption="Date ____ / ____ / ______"
+                company={null}
+              />
+            ) : (
+              <SignOff
+                heading="ผู้รับเงิน"
+                caption={`Date ${longDate(issued)}`}
+                company={company}
+              />
+            )}
             <SignOff
               heading={`For and on behalf of ${company.nameEn || company.nameTh}`}
               caption="Authorized Signatory"
@@ -361,7 +417,8 @@ export function BillingDocument({
 /**
  * One signature column. The same signature serves both rules — the person
  * receiving the money and the one signing for the company are the same, as
- * they are on the sheets the office already issues.
+ * they are on the sheets the office already issues. Without a company the
+ * column is left blank for the client.
  */
 function SignOff({
   heading,
@@ -370,28 +427,30 @@ function SignOff({
 }: {
   heading: string;
   caption: string;
-  company: CompanyProfile;
+  company: CompanyProfile | null;
 }) {
   return (
     <div>
       <div style={{ color: MUTED }}>{heading}</div>
       {/* Height-constrained so the scan can never run over the rule. */}
       <div className="flex h-[20mm] items-end justify-center overflow-hidden">
-        <Image
-          src={company.signatureUrl}
-          alt=""
-          width={655}
-          height={425}
-          className="mix-blend-multiply"
-          style={{ height: "17mm", width: "auto" }}
-        />
+        {company && (
+          <Image
+            src={company.signatureUrl}
+            alt=""
+            width={655}
+            height={425}
+            className="mix-blend-multiply"
+            style={{ height: "17mm", width: "auto" }}
+          />
+        )}
       </div>
       <div
         className="border-t pt-1.5 text-center"
         style={{ borderColor: RULE }}
       >
         <div className="font-medium text-[#1f2933]">
-          ( {company.authorisedName} )
+          ( {company?.authorisedName ?? "\u00a0".repeat(40)} )
         </div>
         <div className="mt-0.5 text-[8.5pt]" style={{ color: MUTED }}>
           {caption}

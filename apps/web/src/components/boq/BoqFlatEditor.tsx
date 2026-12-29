@@ -747,6 +747,17 @@ export function BoqFlatEditor({
                         true,
                       )}
                     </span>
+                    {totals.grandTotal * m.percent > 0 && (
+                      <a
+                        href={`${printHref}/invoice/${idx + 1}?${new URLSearchParams({ pay: payment.key })}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`โหลดใบแจ้งหนี้งวดที่ ${idx + 1}`}
+                        className="inline-flex h-9 shrink-0 items-center rounded-md border border-primary-700 px-3 text-body-sm font-medium text-primary-700 hover:bg-primary-100"
+                      >
+                        ใบแจ้งหนี้
+                      </a>
+                    )}
                     {editable && (
                       <button
                         type="button"
