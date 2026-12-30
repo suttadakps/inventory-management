@@ -2,7 +2,9 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isTransientAuthError } from "@/lib/supabase/refusal";
 import { prisma } from "@/lib/db";
+import { AuthBusyError } from "./busy";
 import { canSeeMoney, isPortalRole, isRole, type Role } from "./roles";
 
 /**
@@ -24,14 +26,19 @@ export type CurrentUser = {
  * its layout (SidebarShell) and again from the page itself; without this,
  * that's 2x the Supabase auth + profile round trips on every navigation.
  * `cache()` memoizes per request, so both call sites share one result.
+ *
+ * Throws AuthBusyError when Supabase cannot tell: answering null would send
+ * someone who is signed in to the login page.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const supabase = await createSupabaseServerClient();
 
   const {
     data: { user },
+    error,
   } = await supabase.auth.getUser();
 
+  if (error && isTransientAuthError(error)) throw new AuthBusyError(error);
   if (!user) return null;
 
   // Read the profile through Prisma rather than Supabase's REST API: it's the

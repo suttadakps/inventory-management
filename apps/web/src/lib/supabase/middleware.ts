@@ -1,87 +1,58 @@
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-type CookieToSet = { name: string; value: string; options?: CookieOptions };
+import { keepSessionWhenRefused, SESSION_COOKIE } from "./refusal";
+
+const MAX_WAIT_MS = 5_000;
 
 /**
- * Routes reachable without an authenticated session.
- * `/reset-password` is public because the user arrives on it via the recovery
- * link (they hold a short-lived recovery session but must be allowed to land).
+ * Renews an expired session and saves it, on the request for the page about to
+ * render and on the response for the browser. Pages cannot do this themselves:
+ * cookies are read-only while a Server Component renders, so without this every
+ * page view past the first hour renews the same session again until Supabase
+ * starts refusing.
+ *
+ * Decides nothing about access. That stays with requireUser(), which validates
+ * the token; getSession() here only looks at its expiry, and costs no request
+ * until the hour is up.
  */
-const PUBLIC_PATHS = new Set<string>([
-  "/",
-  "/refer",
-  "/login",
-  "/forgot-password",
-  "/reset-password",
-]);
-
-/** Auth pages an already-authenticated user should be bounced away from. */
-const AUTHED_REDIRECT_AWAY = new Set<string>(["/login", "/forgot-password"]);
-
-function isPublicPath(pathname: string): boolean {
-  return (
-    PUBLIC_PATHS.has(pathname) ||
-    pathname.startsWith("/auth/") ||
-    // Public referral intake for the company website (token-gated in the route).
-    pathname.startsWith("/api/referrals")
-  );
-}
-
-/**
- * Session management (docs/03_SYSTEM_ARCHITECTURE.md §6):
- * - refreshes the Supabase session cookies on every request,
- * - redirects unauthenticated users to /login for protected routes,
- * - redirects authenticated users away from the auth pages.
- */
-export async function updateSession(request: NextRequest) {
+export async function refreshSession(
+  request: NextRequest
+): Promise<NextResponse> {
   let response = NextResponse.next({ request });
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error(
-      "Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY."
-    );
+  if (!supabaseUrl || !supabaseAnonKey) return response;
+  if (!request.cookies.getAll().some((c) => SESSION_COOKIE.test(c.name))) {
+    return response;
   }
 
-  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet: CookieToSet[]) {
-        for (const { name, value } of cookiesToSet) {
-          request.cookies.set(name, value);
-        }
-        response = NextResponse.next({ request });
-        for (const { name, value, options } of cookiesToSet) {
-          response.cookies.set(name, value, options);
-        }
-      },
-    },
+  const session = keepSessionWhenRefused((cookies) => {
+    for (const { name, value } of cookies) request.cookies.set(name, value);
+    response = NextResponse.next({ request });
+    for (const { name, value, options } of cookies) {
+      response.cookies.set(name, value, options);
+    }
   });
 
-  // IMPORTANT: getUser() re-validates the token with Supabase (do not trust
-  // getSession() alone for authorization decisions).
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  const pathname = request.nextUrl.pathname;
-
-  if (!user && !isPublicPath(pathname)) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    return NextResponse.redirect(url);
+  try {
+    const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+      global: { fetch: session.fetch },
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll: session.setAll,
+      },
+    });
+    // auth-js retries for 30 seconds when Supabase is down, which is longer
+    // than a middleware may run.
+    await Promise.race([
+      supabase.auth.getSession(),
+      new Promise((resolve) => setTimeout(resolve, MAX_WAIT_MS)),
+    ]);
+  } catch (error) {
+    // The page checks the session for itself; this must not take it down.
+    console.error("Could not renew the session", error);
   }
-
-  if (user && AUTHED_REDIRECT_AWAY.has(pathname)) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/dashboard";
-    return NextResponse.redirect(url);
-  }
-
   return response;
 }

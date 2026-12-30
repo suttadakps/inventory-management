@@ -2,9 +2,10 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { SESSION_COOKIE } from "@/lib/supabase/refusal";
 import {
   loginSchema,
   forgotPasswordSchema,
@@ -57,6 +58,12 @@ export async function login(
 export async function logout(): Promise<void> {
   const supabase = await createSupabaseServerClient();
   await supabase.auth.signOut();
+  // signOut() leaves the cookies when Supabase does not answer. Whoever pressed
+  // the button may be on a shared computer, so they go regardless.
+  const cookieStore = await cookies();
+  for (const { name } of cookieStore.getAll()) {
+    if (SESSION_COOKIE.test(name)) cookieStore.delete(name);
+  }
   revalidatePath("/", "layout");
   redirect("/login");
 }

@@ -1,7 +1,7 @@
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
-type CookieToSet = { name: string; value: string; options?: CookieOptions };
+import { keepSessionWhenRefused } from "./refusal";
 
 /**
  * Supabase client for Server Components, Server Actions, and Route Handlers.
@@ -20,22 +20,23 @@ export async function createSupabaseServerClient() {
 
   const cookieStore = await cookies();
 
+  const session = keepSessionWhenRefused((cookiesToSet) => {
+    try {
+      for (const { name, value, options } of cookiesToSet) {
+        cookieStore.set(name, value, options);
+      }
+    } catch {
+      // Called from a Server Component render, where cookies are read-only.
+      // Safe to ignore — the middleware refreshes the session cookies on the
+      // next request.
+    }
+  });
+
   return createServerClient(supabaseUrl, supabaseAnonKey, {
+    global: { fetch: session.fetch },
     cookies: {
-      getAll() {
-        return cookieStore.getAll();
-      },
-      setAll(cookiesToSet: CookieToSet[]) {
-        try {
-          for (const { name, value, options } of cookiesToSet) {
-            cookieStore.set(name, value, options);
-          }
-        } catch {
-          // `setAll` is called from a Server Component render, where cookies
-          // are read-only. Safe to ignore — the middleware refreshes the
-          // session cookies on the next request.
-        }
-      },
+      getAll: () => cookieStore.getAll(),
+      setAll: session.setAll,
     },
   });
 }
