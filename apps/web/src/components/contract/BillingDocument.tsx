@@ -389,19 +389,11 @@ export function BillingDocument({
           {/* mt-auto pins this to the foot of the A4 preview on screen; in
               print the sheet has no fixed height, so the padding sets it. */}
           <div className="no-split mt-auto grid grid-cols-2 gap-14 pt-14 text-[9pt]">
-            {invoice ? (
-              <SignOff
-                heading="Approved by"
-                caption="Date ____ / ____ / ______"
-                company={null}
-              />
-            ) : (
-              <SignOff
-                heading="ผู้รับเงิน"
-                caption={`Date ${longDate(issued)}`}
-                company={company}
-              />
-            )}
+            <SignOff
+              heading={invoice ? "Approved by" : "ผู้รับเงิน"}
+              caption={`Date ${longDate(issued)}`}
+              company={company}
+            />
             <SignOff
               heading={`For and on behalf of ${company.nameEn || company.nameTh}`}
               caption="Authorized Signatory"
@@ -416,9 +408,8 @@ export function BillingDocument({
 
 /**
  * One signature column. The same signature serves both rules — the person
- * receiving the money and the one signing for the company are the same, as
- * they are on the sheets the office already issues. Without a company the
- * column is left blank for the client.
+ * receiving the money, or approving the bill, and the one signing for the
+ * company are the same, as they are on the sheets the office already issues.
  */
 function SignOff({
   heading,
@@ -427,30 +418,28 @@ function SignOff({
 }: {
   heading: string;
   caption: string;
-  company: CompanyProfile | null;
+  company: CompanyProfile;
 }) {
   return (
     <div>
       <div style={{ color: MUTED }}>{heading}</div>
       {/* Height-constrained so the scan can never run over the rule. */}
       <div className="flex h-[20mm] items-end justify-center overflow-hidden">
-        {company && (
-          <Image
-            src={company.signatureUrl}
-            alt=""
-            width={655}
-            height={425}
-            className="mix-blend-multiply"
-            style={{ height: "17mm", width: "auto" }}
-          />
-        )}
+        <Image
+          src={company.signatureUrl}
+          alt=""
+          width={655}
+          height={425}
+          className="mix-blend-multiply"
+          style={{ height: "17mm", width: "auto" }}
+        />
       </div>
       <div
         className="border-t pt-1.5 text-center"
         style={{ borderColor: RULE }}
       >
         <div className="font-medium text-[#1f2933]">
-          ( {company?.authorisedName ?? "\u00a0".repeat(40)} )
+          ( {company.authorisedName} )
         </div>
         <div className="mt-0.5 text-[8.5pt]" style={{ color: MUTED }}>
           {caption}
