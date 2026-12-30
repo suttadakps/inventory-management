@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { assertCanSeeMoney, type CurrentUser } from "@/lib/auth/session";
 import { sumTotals, type BoqTotals, type ItemCosts } from "./calc";
 import { computeQuote, priceFromCost, summariseCost } from "./quote-math";
+import { quoteDate, quoteDateKey } from "./quote-no";
 import { sumGrandTotals } from "./quoted-boq";
 import { quotePartyFromProject } from "./client-defaults";
 import { visibleStatusesFor } from "./permissions";
@@ -548,9 +549,10 @@ export async function updateBoqMeta(
   });
 }
 
+/** Any status but approved, which approveBoq() sets. */
 export async function setBoqStatus(
   boqId: string,
-  status: BoqStatus,
+  status: Exclude<BoqStatus, "approved">,
   actorId: string
 ): Promise<void> {
   await prisma.boq.update({
@@ -559,9 +561,37 @@ export async function setBoqStatus(
       status,
       updatedById: actorId,
       submittedAt: status === "submitted" ? new Date() : undefined,
-      approvedAt: status === "approved" ? new Date() : undefined,
-      approvedById: status === "approved" ? actorId : undefined,
     },
+  });
+}
+
+/**
+ * Approves a BOQ, and settles its เลขที่ and date where they were left blank.
+ *
+ * Blank ones are filled in from the day the sheet is opened, and an approved
+ * BOQ is locked: without this its quotation and invoices would carry a new
+ * number every day, with no field left to stop it.
+ */
+export async function approveBoq(boqId: string, actorId: string): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    // One at a time, or two approvals could be given the same number.
+    await tx.$executeRaw`select pg_advisory_xact_lock(hashtext('boq_doc_no'))`;
+    const boq = await tx.boq.findUniqueOrThrow({
+      where: { id: boqId },
+      select: { docNo: true, docDate: true },
+    });
+    const docDate = quoteDate(boq);
+    await tx.boq.update({
+      where: { id: boqId },
+      data: {
+        status: "approved",
+        docNo: boq.docNo?.trim() || (await nextQuoteNo(docDate, tx)),
+        docDate,
+        approvedAt: new Date(),
+        approvedById: actorId,
+        updatedById: actorId,
+      },
+    });
   });
 }
 
@@ -784,22 +814,18 @@ function parseMilestones(value: unknown): BoqMilestone[] {
     .filter((m) => m.label !== "" || m.percent !== 0);
 }
 
-/** The DDMMYYYY a date's quotations run under. */
-function quoteDateKey(date: Date): string {
-  const dd = String(date.getUTCDate()).padStart(2, "0");
-  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
-  return `${dd}${mm}${date.getUTCFullYear()}`;
-}
-
 /**
  * The next เลขที่ for a quotation dated `date` — DDMMYYYY-NN.
  *
  * Counts numbers already issued that day rather than quotations drafted:
  * a draft that never went out must not take a number with it.
  */
-export async function nextQuoteNo(date: Date): Promise<string> {
+export async function nextQuoteNo(
+  date: Date,
+  db: Prisma.TransactionClient | typeof prisma = prisma
+): Promise<string> {
   const prefix = quoteDateKey(date);
-  const rows = await prisma.boq.findMany({
+  const rows = await db.boq.findMany({
     where: { docNo: { startsWith: `${prefix}-` } },
     select: { docNo: true },
   });

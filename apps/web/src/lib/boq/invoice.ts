@@ -1,5 +1,6 @@
 import type { BoqFlatDoc } from "./repository";
 import { round2, VAT_RATE } from "./quote-math";
+import { bangkokToday } from "./quote-no";
 
 export type BoqInvoice = {
   docNo: string;
@@ -70,5 +71,5 @@ export function invoiceDate(param: unknown, now = new Date()): string {
       return param;
     }
   }
-  return new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
+  return bangkokToday(now);
 }

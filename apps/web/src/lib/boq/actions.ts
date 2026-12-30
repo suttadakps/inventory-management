@@ -131,7 +131,8 @@ async function transition(
     revalidatePath(listPath);
     redirect(listPath);
   }
-  await repo.setBoqStatus(boqId, to, user.id);
+  if (to === "approved") await repo.approveBoq(boqId, user.id);
+  else await repo.setBoqStatus(boqId, to, user.id);
   await syncProjectValue(ctx.projectId);
   revalidateBoq({ projectId: ctx.projectId, boqId });
   redirect(`${listPath}/${boqId}`);
