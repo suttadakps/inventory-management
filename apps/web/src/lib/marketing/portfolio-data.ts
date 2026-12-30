@@ -89,10 +89,11 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
     name: "Millennium Residence",
     type: { en: "Interior Design", th: "งานออกแบบตกแต่งภายใน", zh: "室内设计" },
     image: "/marketing/project-millennium-residence.jpg",
+    isRender: true,
     overview: {
-      en: "This renovation embodies sophisticated contemporary living with clean lines, natural textures, and a refined palette. Each area is thoughtfully crafted to elevate everyday moments with understated luxury and functional design.",
-      th: "การรีโนเวทครั้งนี้สะท้อนการใช้ชีวิตร่วมสมัยที่หรูหรา ด้วยเส้นสายที่เรียบคม พื้นผิวจากธรรมชาติ และโทนสีที่ประณีต ทุกพื้นที่ถูกออกแบบอย่างพิถีพิถันเพื่อยกระดับช่วงเวลาในชีวิตประจำวันด้วยความหรูหราที่เรียบง่ายและฟังก์ชันการใช้งานที่ลงตัว",
-      zh: "此次翻新体现了精致的当代生活方式，简洁的线条、自然的质感与考究的配色相辅相成。每个区域都经过精心打造，以低调的奢华与实用的设计提升日常生活的每一刻。",
+      en: "This renovation design embodies sophisticated contemporary living with clean lines, natural textures, and a refined palette, shown here as 3D visualizations. Each area is thoughtfully crafted to elevate everyday moments with understated luxury and functional design.",
+      th: "งานออกแบบรีโนเวทนี้สะท้อนการใช้ชีวิตร่วมสมัยที่หรูหรา ด้วยเส้นสายที่เรียบคม พื้นผิวจากธรรมชาติ และโทนสีที่ประณีต นำเสนอเป็นภาพจำลอง 3 มิติ ทุกพื้นที่ถูกออกแบบอย่างพิถีพิถันเพื่อยกระดับช่วงเวลาในชีวิตประจำวันด้วยความหรูหราที่เรียบง่ายและฟังก์ชันการใช้งานที่ลงตัว",
+      zh: "此翻新设计体现了精致的当代生活方式，简洁的线条、自然的质感与考究的配色相辅相成，此处以3D效果图呈现。每个区域都经过精心打造，以低调的奢华与实用的设计提升日常生活的每一刻。",
     },
     highlights: [
       {
