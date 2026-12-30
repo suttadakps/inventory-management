@@ -391,7 +391,7 @@ export function BillingDocument({
           <div className="no-split mt-auto grid grid-cols-2 gap-14 pt-14 text-[9pt]">
             {invoice ? (
               <SignOff
-                heading="ผู้รับใบแจ้งหนี้"
+                heading="Approved by"
                 caption="Date ____ / ____ / ______"
                 company={null}
               />
