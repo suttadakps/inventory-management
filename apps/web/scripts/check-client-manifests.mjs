@@ -11,7 +11,8 @@ import path from "node:path";
 
 const app = path.resolve(process.argv[2] ?? ".next/server/app");
 const SUFFIX = "_client-reference-manifest.js";
-const fromSrc = (p) => p.slice(p.lastIndexOf("/src/") + 1).split("#")[0];
+// Up to "#export", or to the backslash that ends a path quoted in a message.
+const fromSrc = (p) => p.slice(p.lastIndexOf("/src/") + 1).split(/[#\\]/)[0];
 
 let refs = 0;
 const missing = [];
